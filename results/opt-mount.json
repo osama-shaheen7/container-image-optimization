@@ -1,0 +1,356 @@
+{
+  "variant": "opt-mount",
+  "dockerfile": "Dockerfile",
+  "target": "noload",
+  "image": "glynac/opt-mount:measured",
+  "measured_at": "2026-12-27T12:45:21+00:00",
+  "host": {
+    "docker": "29.4.2",
+    "nproc": 4,
+    "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+    "mem_total_gib": 15.6,
+    "kernel": "7.0.0-1024-azure"
+  },
+  "trials_planned": 10,
+  "notes": [],
+  "disk_free_gib_before": 85.6,
+  "build_seconds": 101.6,
+  "image_size_bytes": 410630580,
+  "image_size_mib": 391.6,
+  "layers": [
+    {
+      "size": "0B",
+      "created_by": "ENTRYPOINT [\"/bin/sh\" \"/app/entrypoint.sh\"]"
+    },
+    {
+      "size": "0B",
+      "created_by": "HEALTHCHECK &{[\"CMD-SHELL\" \"python -c \\\"import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2).status == 200 else 1)\\\"\"] \"30s\" \"3s\" \"3m0s\" \"0s\" '\\x00'}"
+    },
+    {
+      "size": "0B",
+      "created_by": "EXPOSE map[8000/tcp:{}]"
+    },
+    {
+      "size": "0B",
+      "created_by": "USER 10001"
+    },
+    {
+      "size": "81.9kB",
+      "created_by": "RUN /bin/sh -c useradd --uid 10001 --create-home --shell /usr/sbin/nologin appuser  && chown -R 10001:10001 /app # buildkit"
+    },
+    {
+      "size": "16.4kB",
+      "created_by": "COPY app/app.py app/entrypoint.sh /app/ # buildkit"
+    },
+    {
+      "size": "1.37GB",
+      "created_by": "COPY /opt/venv /opt/venv # buildkit"
+    },
+    {
+      "size": "8.19kB",
+      "created_by": "WORKDIR /app"
+    },
+    {
+      "size": "0B",
+      "created_by": "ENV PATH=/opt/venv/bin:/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 TORCH_NUM_THREADS=2 MODEL_DIR=/models"
+    },
+    {
+      "size": "0B",
+      "created_by": "CMD [\"python3\"]"
+    },
+    {
+      "size": "16.4kB",
+      "created_by": "RUN /bin/sh -c set -eux;  for src in idle3 pip3 pydoc3 python3 python3-config; do   dst=\"$(echo \"$src\" | tr -d 3)\";   [ -s \"/usr/local/bin/$src\" ];   [ ! -e \"/usr/local/bin/$dst\" ];   ln -svT \"$src\" \"/usr/local/bin/$dst\""
+    },
+    {
+      "size": "48.9MB",
+      "created_by": "RUN /bin/sh -c set -eux;   savedAptMark=\"$(apt-mark showmanual)\";  apt-get update;  apt-get install -y --no-install-recommends   dpkg-dev   g++   gcc   gnupg   libbluetooth-dev   libbz2-dev   libc6-dev   libdb-dev   libf"
+    },
+    {
+      "size": "0B",
+      "created_by": "ENV PYTHON_SHA256=9120e0a653868f6e3698d36cdd99e5a58903ec9469e448f21d98f7b16d8fa290"
+    },
+    {
+      "size": "0B",
+      "created_by": "ENV PYTHON_VERSION=3.11.18"
+    },
+    {
+      "size": "0B",
+      "created_by": "ENV GPG_KEY=A035C8C19219BA821ECEA86B64E628F8D684696D"
+    },
+    {
+      "size": "4.79MB",
+      "created_by": "RUN /bin/sh -c set -eux;  apt-get update;  apt-get install -y --no-install-recommends   ca-certificates   netbase   tzdata  ;  apt-get dist-clean # buildkit"
+    },
+    {
+      "size": "0B",
+      "created_by": "ENV LANG=C.UTF-8"
+    },
+    {
+      "size": "0B",
+      "created_by": "ENV PATH=/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+    },
+    {
+      "size": "88MB",
+      "created_by": "# debian.sh --arch 'amd64' out/ 'trixie' '@1797552000'"
+    }
+  ],
+  "disk_free_gib_after_build": 80.9,
+  "trials": [
+    {
+      "trial": 1,
+      "caches_dropped": true,
+      "cold_start_s": 5.777,
+      "response": {
+        "label": "POSITIVE",
+        "score": 0.9999,
+        "infer_ms": 324.9
+      },
+      "marks_s": {
+        "import_start": 0.374,
+        "import_done": 3.507,
+        "model_load_start": 3.537,
+        "model_load_done": 5.062,
+        "first_inference_done": 5.408
+      },
+      "startup_overhead_s": 0.369,
+      "warm_predict_ms": [
+        22.0,
+        21.4,
+        21.2,
+        21.1,
+        21.0
+      ]
+    },
+    {
+      "trial": 2,
+      "caches_dropped": true,
+      "cold_start_s": 3.847,
+      "response": {
+        "label": "POSITIVE",
+        "score": 0.9999,
+        "infer_ms": 28.7
+      },
+      "marks_s": {
+        "import_start": 0.304,
+        "import_done": 2.404,
+        "model_load_start": 2.426,
+        "model_load_done": 3.64,
+        "first_inference_done": 3.7
+      },
+      "startup_overhead_s": 0.147,
+      "warm_predict_ms": [
+        23.0,
+        23.5,
+        21.2,
+        21.1,
+        20.9
+      ]
+    },
+    {
+      "trial": 3,
+      "caches_dropped": true,
+      "cold_start_s": 3.847,
+      "response": {
+        "label": "POSITIVE",
+        "score": 0.9999,
+        "infer_ms": 29.3
+      },
+      "marks_s": {
+        "import_start": 0.329,
+        "import_done": 2.438,
+        "model_load_start": 2.459,
+        "model_load_done": 3.658,
+        "first_inference_done": 3.701
+      },
+      "startup_overhead_s": 0.146,
+      "warm_predict_ms": [
+        21.7,
+        21.7,
+        21.7,
+        21.6,
+        22.0
+      ]
+    },
+    {
+      "trial": 4,
+      "caches_dropped": true,
+      "cold_start_s": 3.976,
+      "response": {
+        "label": "POSITIVE",
+        "score": 0.9999,
+        "infer_ms": 29.3
+      },
+      "marks_s": {
+        "import_start": 0.304,
+        "import_done": 2.376,
+        "model_load_start": 2.397,
+        "model_load_done": 3.605,
+        "first_inference_done": 3.648
+      },
+      "startup_overhead_s": 0.328,
+      "warm_predict_ms": [
+        21.9,
+        21.8,
+        21.8,
+        21.6,
+        21.8
+      ]
+    },
+    {
+      "trial": 5,
+      "caches_dropped": true,
+      "cold_start_s": 3.908,
+      "response": {
+        "label": "POSITIVE",
+        "score": 0.9999,
+        "infer_ms": 30.2
+      },
+      "marks_s": {
+        "import_start": 0.33,
+        "import_done": 2.455,
+        "model_load_start": 2.478,
+        "model_load_done": 3.701,
+        "first_inference_done": 3.753
+      },
+      "startup_overhead_s": 0.155,
+      "warm_predict_ms": [
+        22.6,
+        23.2,
+        22.2,
+        22.2,
+        22.8
+      ]
+    },
+    {
+      "trial": 6,
+      "caches_dropped": true,
+      "cold_start_s": 4.006,
+      "response": {
+        "label": "POSITIVE",
+        "score": 0.9999,
+        "infer_ms": 29.5
+      },
+      "marks_s": {
+        "import_start": 0.326,
+        "import_done": 2.465,
+        "model_load_start": 2.487,
+        "model_load_done": 3.77,
+        "first_inference_done": 3.858
+      },
+      "startup_overhead_s": 0.148,
+      "warm_predict_ms": [
+        22.4,
+        22.1,
+        23.0,
+        22.7,
+        22.7
+      ]
+    },
+    {
+      "trial": 7,
+      "caches_dropped": true,
+      "cold_start_s": 3.969,
+      "response": {
+        "label": "POSITIVE",
+        "score": 0.9999,
+        "infer_ms": 30.6
+      },
+      "marks_s": {
+        "import_start": 0.335,
+        "import_done": 2.496,
+        "model_load_start": 2.519,
+        "model_load_done": 3.762,
+        "first_inference_done": 3.806
+      },
+      "startup_overhead_s": 0.163,
+      "warm_predict_ms": [
+        23.6,
+        22.4,
+        22.3,
+        21.8,
+        21.6
+      ]
+    },
+    {
+      "trial": 8,
+      "caches_dropped": true,
+      "cold_start_s": 4.017,
+      "response": {
+        "label": "POSITIVE",
+        "score": 0.9999,
+        "infer_ms": 38.4
+      },
+      "marks_s": {
+        "import_start": 0.326,
+        "import_done": 2.505,
+        "model_load_start": 2.527,
+        "model_load_done": 3.796,
+        "first_inference_done": 3.865
+      },
+      "startup_overhead_s": 0.152,
+      "warm_predict_ms": [
+        32.7,
+        22.4,
+        22.2,
+        22.2,
+        21.9
+      ]
+    },
+    {
+      "trial": 9,
+      "caches_dropped": true,
+      "cold_start_s": 3.96,
+      "response": {
+        "label": "POSITIVE",
+        "score": 0.9999,
+        "infer_ms": 30.4
+      },
+      "marks_s": {
+        "import_start": 0.328,
+        "import_done": 2.488,
+        "model_load_start": 2.511,
+        "model_load_done": 3.75,
+        "first_inference_done": 3.804
+      },
+      "startup_overhead_s": 0.156,
+      "warm_predict_ms": [
+        22.8,
+        22.7,
+        22.7,
+        22.5,
+        22.4
+      ]
+    },
+    {
+      "trial": 10,
+      "caches_dropped": true,
+      "cold_start_s": 3.955,
+      "response": {
+        "label": "POSITIVE",
+        "score": 0.9999,
+        "infer_ms": 29.2
+      },
+      "marks_s": {
+        "import_start": 0.337,
+        "import_done": 2.519,
+        "model_load_start": 2.54,
+        "model_load_done": 3.747,
+        "first_inference_done": 3.803
+      },
+      "startup_overhead_s": 0.152,
+      "warm_predict_ms": [
+        22.9,
+        21.9,
+        22.1,
+        22.2,
+        22.5
+      ]
+    }
+  ],
+  "cold_start_median_s": 3.965,
+  "cold_start_min_s": 3.847,
+  "cold_start_max_s": 5.777,
+  "warm_predict_median_ms": 22.2,
+  "warm_predict_runs": 50
+}
