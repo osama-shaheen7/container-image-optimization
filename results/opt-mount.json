@@ -3,26 +3,26 @@
   "dockerfile": "Dockerfile",
   "target": "noload",
   "image": "glynac/opt-mount:measured",
-  "measured_at": "2026-12-27T13:42:15+00:00",
+  "measured_at": "2026-12-27T14:01:11+00:00",
   "host": {
     "storage_driver": "overlayfs",
     "driver_status": "[[driver-type io.containerd.snapshotter.v1]]",
     "docker": "29.4.2",
     "nproc": 4,
-    "cpu_model": "AMD EPYC 7763 64-Core Processor",
-    "mem_total_gib": 15.6,
-    "kernel": "7.0.0-1024-azure"
+    "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+    "mem_total_gib": 15.3,
+    "kernel": "7.0.0-1021-aws"
   },
   "trials_planned": 10,
   "notes": [],
-  "disk_free_gib_before": 85.6,
-  "build_seconds": 115.1,
-  "image_size_bytes": 410631245,
+  "disk_free_gib_before": 89.0,
+  "build_seconds": 81.9,
+  "image_size_bytes": 410629937,
   "image_size_mib": 391.6,
-  "image_save_bytes": 410650624,
+  "image_save_bytes": 410649088,
   "image_save_mib": 391.6,
-  "rootfs_bytes": 1509239429,
-  "rootfs_mib": 1439.3,
+  "rootfs_bytes": 1538921992,
+  "rootfs_mib": 1467.6,
   "layers": [
     {
       "size": "0B",
@@ -101,266 +101,266 @@
       "created_by": "# debian.sh --arch 'amd64' out/ 'trixie' '@1797552000'"
     }
   ],
-  "disk_free_gib_after_build": 80.9,
+  "disk_free_gib_after_build": 84.3,
   "trials": [
     {
       "trial": 1,
       "caches_dropped": true,
-      "cold_start_s": 6.346,
+      "cold_start_s": 4.632,
       "response": {
         "label": "POSITIVE",
         "score": 0.9999,
-        "infer_ms": 219.9
+        "infer_ms": 104.7
       },
       "marks_s": {
-        "import_start": 0.446,
-        "import_done": 4.051,
-        "model_load_start": 4.087,
-        "model_load_done": 5.81,
-        "first_inference_done": 6.064
+        "import_start": 0.33,
+        "import_done": 2.805,
+        "model_load_start": 2.83,
+        "model_load_done": 4.017,
+        "first_inference_done": 4.18
       },
-      "startup_overhead_s": 0.282,
+      "startup_overhead_s": 0.452,
       "warm_predict_ms": [
-        25.8,
-        24.0,
-        24.1,
-        24.0,
-        25.0
+        17.3,
+        16.0,
+        22.1,
+        16.0,
+        21.9
       ]
     },
     {
       "trial": 2,
       "caches_dropped": true,
-      "cold_start_s": 4.534,
+      "cold_start_s": 3.126,
       "response": {
         "label": "POSITIVE",
         "score": 0.9999,
-        "infer_ms": 35.7
+        "infer_ms": 18.8
       },
       "marks_s": {
-        "import_start": 0.397,
-        "import_done": 2.867,
-        "model_load_start": 2.893,
-        "model_load_done": 4.277,
-        "first_inference_done": 4.362
+        "import_start": 0.276,
+        "import_done": 1.989,
+        "model_load_start": 2.006,
+        "model_load_done": 2.952,
+        "first_inference_done": 3.026
       },
-      "startup_overhead_s": 0.172,
+      "startup_overhead_s": 0.1,
       "warm_predict_ms": [
-        24.8,
-        24.0,
-        23.5,
-        23.0,
-        23.1
+        15.7,
+        15.5,
+        15.1,
+        15.3,
+        15.4
       ]
     },
     {
       "trial": 3,
       "caches_dropped": true,
-      "cold_start_s": 4.494,
+      "cold_start_s": 3.077,
       "response": {
         "label": "POSITIVE",
         "score": 0.9999,
-        "infer_ms": 36.5
+        "infer_ms": 18.8
       },
       "marks_s": {
-        "import_start": 0.367,
-        "import_done": 2.837,
-        "model_load_start": 2.863,
-        "model_load_done": 4.229,
-        "first_inference_done": 4.314
+        "import_start": 0.274,
+        "import_done": 1.94,
+        "model_load_start": 1.957,
+        "model_load_done": 2.91,
+        "first_inference_done": 2.974
       },
-      "startup_overhead_s": 0.18,
+      "startup_overhead_s": 0.103,
       "warm_predict_ms": [
-        25.1,
-        23.5,
-        23.3,
-        23.2,
-        23.0
+        15.7,
+        15.6,
+        15.4,
+        15.3,
+        15.3
       ]
     },
     {
       "trial": 4,
       "caches_dropped": true,
-      "cold_start_s": 4.5,
+      "cold_start_s": 3.076,
       "response": {
         "label": "POSITIVE",
         "score": 0.9999,
-        "infer_ms": 36.7
+        "infer_ms": 18.7
       },
       "marks_s": {
-        "import_start": 0.373,
-        "import_done": 2.833,
-        "model_load_start": 2.859,
-        "model_load_done": 4.228,
-        "first_inference_done": 4.315
+        "import_start": 0.276,
+        "import_done": 1.938,
+        "model_load_start": 1.955,
+        "model_load_done": 2.905,
+        "first_inference_done": 2.974
       },
-      "startup_overhead_s": 0.185,
+      "startup_overhead_s": 0.102,
       "warm_predict_ms": [
-        25.1,
-        23.7,
-        23.6,
-        23.4,
-        23.6
+        16.4,
+        15.5,
+        15.2,
+        15.1,
+        15.2
       ]
     },
     {
       "trial": 5,
       "caches_dropped": true,
-      "cold_start_s": 4.699,
+      "cold_start_s": 3.076,
       "response": {
         "label": "POSITIVE",
         "score": 0.9999,
-        "infer_ms": 36.0
+        "infer_ms": 19.2
       },
       "marks_s": {
-        "import_start": 0.378,
-        "import_done": 2.996,
-        "model_load_start": 3.023,
-        "model_load_done": 4.432,
-        "first_inference_done": 4.523
+        "import_start": 0.275,
+        "import_done": 1.934,
+        "model_load_start": 1.951,
+        "model_load_done": 2.903,
+        "first_inference_done": 2.973
       },
-      "startup_overhead_s": 0.176,
+      "startup_overhead_s": 0.103,
       "warm_predict_ms": [
-        24.4,
-        23.6,
-        23.3,
-        23.2,
-        23.0
+        15.7,
+        15.4,
+        15.2,
+        15.0,
+        14.8
       ]
     },
     {
       "trial": 6,
       "caches_dropped": true,
-      "cold_start_s": 4.502,
+      "cold_start_s": 3.08,
       "response": {
         "label": "POSITIVE",
         "score": 0.9999,
-        "infer_ms": 35.6
+        "infer_ms": 18.6
       },
       "marks_s": {
-        "import_start": 0.377,
-        "import_done": 2.844,
-        "model_load_start": 2.871,
-        "model_load_done": 4.258,
-        "first_inference_done": 4.315
+        "import_start": 0.276,
+        "import_done": 1.947,
+        "model_load_start": 1.964,
+        "model_load_done": 2.904,
+        "first_inference_done": 2.971
       },
-      "startup_overhead_s": 0.187,
+      "startup_overhead_s": 0.109,
       "warm_predict_ms": [
-        24.6,
-        23.4,
-        23.3,
-        22.9,
-        22.8
+        23.5,
+        15.4,
+        15.1,
+        15.1,
+        15.0
       ]
     },
     {
       "trial": 7,
       "caches_dropped": true,
-      "cold_start_s": 4.436,
+      "cold_start_s": 3.073,
       "response": {
         "label": "POSITIVE",
         "score": 0.9999,
-        "infer_ms": 34.7
+        "infer_ms": 19.1
       },
       "marks_s": {
-        "import_start": 0.37,
-        "import_done": 2.819,
-        "model_load_start": 2.845,
-        "model_load_done": 4.206,
-        "first_inference_done": 4.263
+        "import_start": 0.275,
+        "import_done": 1.927,
+        "model_load_start": 1.944,
+        "model_load_done": 2.896,
+        "first_inference_done": 2.971
       },
-      "startup_overhead_s": 0.173,
+      "startup_overhead_s": 0.102,
       "warm_predict_ms": [
-        24.7,
-        24.7,
-        24.5,
-        24.9,
-        24.4
+        16.9,
+        16.3,
+        16.5,
+        16.2,
+        16.1
       ]
     },
     {
       "trial": 8,
       "caches_dropped": true,
-      "cold_start_s": 4.549,
+      "cold_start_s": 3.082,
       "response": {
         "label": "POSITIVE",
         "score": 0.9999,
-        "infer_ms": 37.6
+        "infer_ms": 18.7
       },
       "marks_s": {
-        "import_start": 0.376,
-        "import_done": 2.872,
-        "model_load_start": 2.898,
-        "model_load_done": 4.297,
-        "first_inference_done": 4.371
+        "import_start": 0.275,
+        "import_done": 1.957,
+        "model_load_start": 1.974,
+        "model_load_done": 2.916,
+        "first_inference_done": 2.976
       },
-      "startup_overhead_s": 0.178,
+      "startup_overhead_s": 0.106,
       "warm_predict_ms": [
-        26.0,
-        24.3,
-        24.2,
-        23.9,
-        23.9
+        15.8,
+        15.7,
+        15.7,
+        15.3,
+        15.0
       ]
     },
     {
       "trial": 9,
       "caches_dropped": true,
-      "cold_start_s": 4.654,
+      "cold_start_s": 3.125,
       "response": {
         "label": "POSITIVE",
         "score": 0.9999,
-        "infer_ms": 36.0
+        "infer_ms": 18.6
       },
       "marks_s": {
-        "import_start": 0.4,
-        "import_done": 2.94,
-        "model_load_start": 2.968,
-        "model_load_done": 4.415,
-        "first_inference_done": 4.474
+        "import_start": 0.273,
+        "import_done": 1.943,
+        "model_load_start": 1.96,
+        "model_load_done": 2.957,
+        "first_inference_done": 3.026
       },
-      "startup_overhead_s": 0.18,
+      "startup_overhead_s": 0.099,
       "warm_predict_ms": [
-        25.2,
-        24.5,
-        24.6,
-        23.9,
-        23.3
+        16.3,
+        15.9,
+        16.0,
+        15.9,
+        15.5
       ]
     },
     {
       "trial": 10,
       "caches_dropped": true,
-      "cold_start_s": 4.61,
+      "cold_start_s": 3.028,
       "response": {
         "label": "POSITIVE",
         "score": 0.9999,
-        "infer_ms": 35.9
+        "infer_ms": 18.4
       },
       "marks_s": {
-        "import_start": 0.377,
-        "import_done": 2.896,
-        "model_load_start": 2.923,
-        "model_load_done": 4.34,
-        "first_inference_done": 4.43
+        "import_start": 0.272,
+        "import_done": 1.929,
+        "model_load_start": 1.946,
+        "model_load_done": 2.883,
+        "first_inference_done": 2.917
       },
-      "startup_overhead_s": 0.18,
+      "startup_overhead_s": 0.111,
       "warm_predict_ms": [
-        25.3,
-        33.8,
-        34.7,
-        27.7,
-        25.6
+        15.6,
+        15.1,
+        15.1,
+        15.4,
+        15.3
       ]
     }
   ],
-  "cold_start_median_s": 4.542,
+  "cold_start_median_s": 3.079,
   "cold_start_iqr_s": [
-    4.498,
-    4.665
+    3.075,
+    3.125
   ],
-  "cold_start_min_s": 4.436,
-  "cold_start_max_s": 6.346,
-  "warm_predict_median_ms": 24.0,
+  "cold_start_min_s": 3.028,
+  "cold_start_max_s": 4.632,
+  "warm_predict_median_ms": 15.5,
   "warm_predict_runs": 50
 }
