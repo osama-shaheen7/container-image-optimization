@@ -139,7 +139,7 @@ Every cell below is a measured value from `results/<variant>.json` in the reposi
 | `opt-lazy` | 0.30 | 2.01 | 4.63 | 0.07 |
 <!-- /TABLE2 -->
 
-**What the numbers mean.** `opt-lazy` is expected to pay for its small image on every cold start with a Hub download; `opt-mount` sits between the two. The report states the measured direction, not a prediction.
+**What the numbers mean.** The image size falls by 91% and the build time by 74%, but the cold start barely moves: the naive image already loads its model in about the same time, so most of the cold start is the framework import and the weight load, not the CUDA libraries it carries. The decision that moves cold start is the weight strategy: baking costs 235.5 MiB of image and saves 0.29 s against a mount, while fetching at startup keeps the smallest image and adds about 3.2 s to every cold start. On a slower network that penalty grows; on this runner the Hub download came from a fast network, so the lazy figure here is a floor, not a worst case.
 
 ---
 
