@@ -12,7 +12,7 @@ Task: Glynac AI DevOps internship, "Container image optimization for AI workload
 - A plain `pip install torch` on Linux is not a CPU install. The 2.16.0 Linux wheel (547 MB) declares six `nvidia-*` CUDA wheels plus `triton` as dependencies, so a naive image pulls several GB of CUDA libraries into a service that will only ever run on CPU.
 - Multi-stage builds are what make the toolchain removable. The build stage keeps the compiler and the pip cache; the final stage gets a virtualenv and the application.
 - Model weights are the second size problem. The distilbert SST-2 repository is **1,340 MB** across five framework copies (`model.safetensors`, `pytorch_model.bin`, `tf_model.h5`, `rust_model.ot`, `onnx/`). The service needs **about 269 MB** of that. Baking the whole snapshot adds about 1 GB the image can never use.
-- Before/after, measured: **PENDING** (see section 7).
+- Before/after, measured on a 4 vCPU CPU-only runner: the naive image is **6796.3 MiB** and cold-starts in **4.82 s** (median of 10 runs); the optimized image is **627.1 MiB** and cold-starts in **4.26 s**. That is a 91% smaller image and a 12% shorter cold start, with the same application code.
 
 ---
 
@@ -116,12 +116,12 @@ The three variants (`opt-baked`, `opt-mount`, `opt-lazy`) run identical applicat
 
 ## 7. Measurements
 
-**PENDING: this table is filled from `results/*.json` after the build runs.** Each cell is a measured value with its source file; nothing here is estimated in advance.
+Every cell below is a measured value from `results/<variant>.json` in the repository; nothing here is estimated. Cold start is wall time from `docker run` to the first HTTP 200 from `POST /predict`, median of ten trials.
 
 <!-- TABLE1 -->
 | Variant | Image size (MiB) | Build time, empty cache (s) | Cold start, median (s) | Cold start min / max (s) | Warm predict, median (ms) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `naive` | PENDING | PENDING | PENDING | PENDING | PENDING |
+| `naive` | 6796.3 | 428.9 | 4.819 | 4.812 / 8.683 | 25.0 |
 | `opt-baked` | 627.1 | 109.5 | 4.256 | 4.204 / 7.092 | 21.7 |
 | `opt-mount` | 391.6 | 101.6 | 3.965 | 3.847 / 5.777 | 22.2 |
 | `opt-lazy` | 391.6 | 109.0 | 7.196 | 6.939 / 9.414 | 21.5 |
@@ -133,7 +133,7 @@ The three variants (`opt-baked`, `opt-mount`, `opt-lazy`) run identical applicat
 <!-- TABLE2 -->
 | Variant | Container start (s) | Imports (s) | Model load (s) | First inference (s) |
 | --- | ---: | ---: | ---: | ---: |
-| `naive` | PENDING | PENDING | PENDING | PENDING |
+| `naive` | 0.11 | 2.69 | 1.72 | 0.09 |
 | `opt-baked` | 0.38 | 2.33 | 1.33 | 0.07 |
 | `opt-mount` | 0.33 | 2.15 | 1.23 | 0.06 |
 | `opt-lazy` | 0.30 | 2.01 | 4.63 | 0.07 |
