@@ -1,5 +1,10 @@
-# Runtime dependencies other than torch. torch is installed separately from the
-# CPU-only wheel index so no CUDA wheels can be pulled in by accident.
+# Direct dependencies, pinned to exact versions. This file is the input to
+# Dockerfile.lock, which resolves every transitive dependency and hashes every
+# artifact into app/requirements.lock.txt. The runtime image installs from the
+# lock file with --require-hashes, so a build either matches this set exactly or
+# fails. torch comes from the CPU-only wheel index; that index is passed to
+# pip-compile and to the install.
+torch==2.16.0+cpu
 transformers==5.27.1
 fastapi==0.168.5
 uvicorn==0.58.0

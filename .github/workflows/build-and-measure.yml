@@ -17,8 +17,37 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  lock:
+    name: lock dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the lock image
+        run: docker build -f Dockerfile.lock -t glynac/lock .
+      - name: Resolve and hash every dependency
+        run: |
+          mkdir -p lockout
+          docker run --rm -v "$PWD/lockout:/out" glynac/lock
+          cp lockout/requirements.lock.txt app/requirements.lock.txt
+          echo "--- lock summary ---"
+          grep -c -- '--hash=sha256' app/requirements.lock.txt | xargs echo "hashed requirements:"
+          grep -E '^[a-zA-Z0-9]' app/requirements.lock.txt | head -40
+      - name: Commit the lockfile
+        run: |
+          git config user.name "glynac-ci"
+          git config user.email "glynac-ci@users.noreply.github.com"
+          git add app/requirements.lock.txt
+          git commit -m "Lock every dependency with hashes" || echo "nothing to commit"
+          for i in 1 2 3 4 5; do
+            git pull --rebase --autostash && git push && break
+            echo "push attempt $i failed, retrying"
+            sleep 5
+          done
+
   measure:
     name: ${{ matrix.variant }}
+    needs: lock
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
@@ -27,6 +56,11 @@ jobs:
         variant: [naive, opt-baked, opt-mount, opt-lazy, naive-gpu]
     steps:
       - uses: actions/checkout@v4
+      - name: Take the branch as the lock job left it
+        run: |
+          git fetch origin main
+          git reset --hard origin/main
+          ls -l app/requirements.lock.txt
 
       - uses: actions/setup-python@v5
         with:

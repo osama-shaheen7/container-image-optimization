@@ -217,7 +217,16 @@ python scripts/measure.py --variant naive         # then opt-baked, opt-mount, o
 
 Every run writes `results/<variant>.json` with the raw trials. The GitHub Actions workflow runs all five variants and commits their results, so the numbers can be regenerated from a clean machine without a local Docker install.
 
-Pinned inputs: `python:3.11-slim@sha256:0601b079…`, `torch==2.16.0+cpu`, `transformers==5.27.1`, `fastapi==0.168.5`, `uvicorn==0.58.0`, model revision `714eb0fa…`, `model.safetensors` sha256 `7c391983…`. The three Python packages are pinned as direct dependencies, and the base image and model revision are pinned by digest and commit. Transitive dependencies are **not** locked, so a rebuild months from now can resolve different versions of them. That is the one gap against a strict reproducible-build requirement, and it is closable in one step: `pip freeze > requirements.lock.txt` inside the built image, then install from that file with `--require-hashes`. It is not done here because it needs a completed build, and the report would rather name the gap than paper over it.
+**Reproducibility, and what it rests on.** Four things are fixed so that a rebuild produces the same image:
+
+1. **The base image**, by digest: `python:3.11-slim@sha256:0601b079…`.
+2. **Every Python dependency, direct and transitive, with a hash for every artifact.** `app/requirements.txt` pins the four direct dependencies; `Dockerfile.lock` resolves the full set on the same base image and same Python and writes `app/requirements.lock.txt`, where every line is pinned and carries `--hash=sha256:…`. The runtime image installs with `pip install --require-hashes -r app/requirements.lock.txt`, so a build either matches that set exactly or fails: pip will not substitute a version or accept an artifact whose hash differs.
+3. **The model revision and the weight file**, by commit and sha256: revision `714eb0fa…`, `model.safetensors` sha256 `7c391983…`, verified by `scripts/fetch_weights.py` at fetch time.
+4. **The measurement harness**, in `scripts/measure.py`, versioned with the results it produced.
+
+To verify the lock rather than trust it: run `pip install --require-hashes -r app/requirements.lock.txt` in any Python 3.11 environment and watch it refuse anything that does not match; or regenerate it with `docker build -f Dockerfile.lock -t lock . && docker run --rm -v "$PWD/out:/out" lock` and diff the result. A rebuild that resolves differently now fails loudly instead of silently producing a different image.
+
+One honest limit remains outside the lock: the runner's CPU model and the network are not fixed, which is why the timing numbers carry the spread reported in section 7.
 
 ---
 

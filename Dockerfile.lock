@@ -1,0 +1,14 @@
+# syntax=docker/dockerfile:1.7
+# Produces a fully locked dependency set (every transitive dependency, every
+# artifact hashed) from app/requirements.txt, on the same base image and the same
+# Python as the runtime image, so resolution cannot drift from the build.
+ARG PYTHON_IMAGE=python:3.11-slim@sha256:0601b079dbe4641570f9a6f8094aa12f927dca72f81bf7419fb32fd40184dbcb
+FROM ${PYTHON_IMAGE}
+RUN pip install --no-cache-dir "pip-tools==7.7.0"
+WORKDIR /w
+COPY app/requirements.txt /w/requirements.txt
+CMD pip-compile --generate-hashes \
+      --index-url https://pypi.org/simple \
+      --extra-index-url https://download.pytorch.org/whl/cpu \
+      --output-file /out/requirements.lock.txt \
+      /w/requirements.txt
