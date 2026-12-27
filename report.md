@@ -8,7 +8,7 @@ Task: Glynac AI DevOps internship, "Container image optimization for AI workload
 
 ## 1. Summary
 
-- **Measured before/after.** On disk (`du` inside the container) the naive image is **10,342.8 MiB (10.1 GiB)** and the optimized image is **1,695.6 MiB**: 84% less. As packed content, which is what `docker image inspect` reports on this store and what a pull transfers, it is **6,796.2 MiB against 627.1 MiB**, 91% less. Build time falls from **317.1 s to 112.2 s**. Cold start does **not** reliably improve: **2.878 s** for the naive image against **4.488 s** for the optimized one in this run, and **4.819 s** against **4.256 s** in an earlier run of the same workflow. The ranking flips between runs, so this report claims no cold-start win from the optimizations and says why in section 7.
+- **Measured before/after, latest run.** By the in-container `du` measure the naive image is **10,314.5 MiB (10.1 GiB)** and the optimized image is **1,822.4 MiB**: 82% less. As packed content, which is what `docker image inspect` reports on this store and what a pull transfers, it is **6,796.3 MiB against 627.1 MiB**, 91% less. Build time falls from **385.1 s to 99.9 s**. Cold start is **4.162 s** for the naive image against **3.255 s** for the optimized one in this run, but the ranking has changed between runs (section 7), so no cold-start win is claimed.
 - The naive image carries CUDA and Triton packages a CPU service never loads. torch 2.16.0 on Linux declares `cuda-toolkit[cudart,cufft,cufile,cupti,cusparse,nvjitlink,nvrtc,nvtx]==13.2.2`, `cuda-bindings`, six `nvidia-*` packages and `triton` as install requirements (PyPI metadata). The wheel files I sized come to **2.09 GB beside the 547.1 MB torch wheel**: nvidia-cublas 404.9 MB, nvidia-cudnn-cu13 516.8 MB, nvidia-nccl-cu13 305.1 MB, nvidia-cusolver 227.9 MB, nvidia-nvshmem-cu13 182.1 MB, nvidia-cusparselt-cu13 170.1 MB, triton 285.8 MB. The cuda-toolkit component wheels (cufft, cupti, nvrtc, cusparse and others) add more on top; I did not size each of them, so the total is a lower bound. The CPU index avoids all of them, and keeps torch itself.
 - The naive image also keeps pip's download cache inside the image, because nothing tells pip to discard it. That is a second, separate cost that has nothing to do with CUDA.
 - **CUDA base images are where GPU images usually lose the most, and none of it is needed for pip-installed PyTorch.** Registry measurement: `nvidia/cuda:12.4.1-devel-ubuntu22.04` is 4,112 MB compressed against 1,466 MB for `-runtime`, and the devel-only toolchain layer alone is 2,646 MB. A pip-installed PyTorch carries its own CUDA libraries, so it needs the driver on the host, not a CUDA base image at all. This is background for GPU builds; it is not one of the variants measured below.
@@ -114,7 +114,7 @@ The distilbert SST-2 repository is **1,340 MB** in total: `model.safetensors` 26
 
 The repository has no root `tokenizer.json`, only `vocab.txt`, so a current `transformers` build may not build a fast tokenizer from it. `scripts/fetch_weights.py` takes the repository's own `onnx/tokenizer.json` (711 KB, the same tokenizer for the same vocabulary) and saves it under the name `transformers` expects. It also pins the revision and verifies the sha256 of `model.safetensors` (7c391983…). Verification happens in that script, at fetch time; the build does not re-check the hash, so a build from a pre-populated `weights/` directory trusts whatever is there.
 
-The three variants run identical application code; only the source of the weights changes. Measured: baked **627.1 MiB** packed (**1,695.6 MiB** on disk) with a **4.488 s** cold start; mounted **391.6 MiB** (**1,436.4 MiB** on disk) with **3.268 s**; fetched at startup **391.6 MiB** (**1,439.9 MiB** on disk) with **5.668 s**. The two smaller images differ from the baked one by 235.5 MiB packed, which is the weight files, and the startup fetch added 2.4 s to every cold start in this run.
+The three variants run identical application code; only the source of the weights changes. Measured in the latest run: baked **627.1 MiB** packed (**1,822.4 MiB** on disk) with a **3.255 s** cold start; mounted **391.6 MiB** (**1,439.3 MiB** on disk) with **4.542 s**; fetched at startup **391.6 MiB** (**1,467.6 MiB** on disk) with **4.996 s**. The two smaller images differ from the baked one by 235.5 MiB packed, which is the weight files. Fetching at startup was the slowest of the three in both runs where it was measured, but the margin moved from 2.4 s to 0.45 s over a mount, and the baked-versus-mounted difference changed sign between runs, so the only thing these runs support is that a startup download is the slowest option, not by how much.
 
 ---
 
@@ -137,11 +137,11 @@ Sizes: "store" is `docker image inspect .Size`, "tar" is the `docker save` archi
 <!-- TABLE0 -->
 | Variant | store-reported (MiB) | docker save tar (MiB) | rootfs, du (MiB) |
 | --- | ---: | ---: | ---: |
-| `naive` | 6796.2 | 6796.3 | 10342.8 |
-| `opt-baked` | 627.1 | 627.2 | 1695.6 |
-| `opt-mount` | 391.6 | 391.6 | 1436.4 |
-| `opt-lazy` | 391.6 | 391.6 | 1439.9 |
-| `naive-gpu` | 3508.0 | 3508.0 | 6466.5 |
+| `naive` | 6796.3 | 6796.3 | 10314.5 |
+| `opt-baked` | 627.1 | 627.2 | 1822.4 |
+| `opt-mount` | 391.6 | 391.6 | 1439.3 |
+| `opt-lazy` | 391.6 | 391.6 | 1467.6 |
+| `naive-gpu` | 3508.0 | 3508.0 | 6466.0 |
 <!-- /TABLE0 -->
 
 Cold start and build:
@@ -149,11 +149,11 @@ Cold start and build:
 <!-- TABLE1 -->
 | Variant | Build, empty cache (s) | Cold start median (s) | min / max (s) | IQR (s) | Warm predict median (ms) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `naive` | 317.1 | 2.878 | 2.846 / 4.713 | 2.847–2.903 | 13.9 |
-| `opt-baked` | 112.2 | 4.488 | 4.434 / 6.669 | 4.468–4.506 | 23.2 |
-| `opt-mount` | 98.8 | 3.268 | 3.256 / 5.558 | 3.257–3.320 | 18.3 |
-| `opt-lazy` | 102.3 | 5.668 | 5.565 / 7.697 | 5.612–5.732 | 21.4 |
-| `naive-gpu` | 91.5 | not measured (not run) | not measured | not measured | not measured |
+| `naive` | 385.1 | 4.162 | 4.096 / 8.013 | 4.149–4.258 | 21.9 |
+| `opt-baked` | 99.9 | 3.255 | 3.145 / 5.392 | 3.200–3.308 | 17.6 |
+| `opt-mount` | 115.1 | 4.542 | 4.436 / 6.346 | 4.498–4.665 | 24.0 |
+| `opt-lazy` | 84.6 | 4.996 | 4.894 / 6.164 | 4.897–5.085 | 16.8 |
+| `naive-gpu` | 145.5 | not measured (not run) | not measured | not measured | not measured |
 <!-- /TABLE1 -->
 
 Cold-start breakdown, median across the ten trials, seconds:
@@ -161,24 +161,26 @@ Cold-start breakdown, median across the ten trials, seconds:
 <!-- TABLE2 -->
 | Variant | Container start (s) | Imports (s) | Model load (s) | First inference (s) | Unaccounted (s) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `naive` | 0.07 | 1.64 | 1.00 | 0.05 | 0.10 |
-| `opt-baked` | 0.37 | 2.47 | 1.37 | 0.07 | 0.17 |
-| `opt-mount` | 0.27 | 1.76 | 1.04 | 0.04 | 0.13 |
-| `opt-lazy` | 0.30 | 2.00 | 3.14 | 0.05 | 0.15 |
+| `naive` | 0.10 | 2.37 | 1.45 | 0.07 | 0.17 |
+| `opt-baked` | 0.28 | 1.78 | 1.01 | 0.05 | 0.13 |
+| `opt-mount` | 0.38 | 2.48 | 1.39 | 0.09 | 0.18 |
+| `opt-lazy` | 0.28 | 1.66 | 2.87 | 0.06 | 0.11 |
 <!-- /TABLE2 -->
 
 **How to read the breakdown.** "Container start" is entrypoint start, measured from inside the container. "Imports" is `torch`, `transformers`, `fastapi`. "Model load" is the tokenizer and weights. "First inference" is the first forward pass. "Unaccounted" is the difference between these marks and the externally measured cold start: the harness polls every 50 ms and uvicorn has to bind and serve before the first request is answered, so a few hundredths to two tenths of a second are not attributed to a stage.
 
-**The workflow was run twice, and the cold-start ranking changed between runs.** Run one is https://github.com/osama-shaheen7/container-image-optimization/actions/runs/52110485824 and run two is https://github.com/osama-shaheen7/container-image-optimization/actions/runs/52112589908. The optimized Dockerfile and the harness were revised between them (layer order, build targets, `HF_HOME`, directory ownership, and the size measurement itself), so neither set is an exact repeat; `Dockerfile.naive` itself did not change. A third run was triggered later by a harness edit, and its files are in history too; the `results/` files committed here are the run-two ones, restored deliberately so they match the tables below. Each run's files sit at the commits its own jobs made. Median cold start, seconds:
+**The workflow has been run four times, and the cold-start ranking changed every time.** The tables above are the latest run. The earlier runs are in the repository's history and in its Actions log: run one https://github.com/osama-shaheen7/container-image-optimization/actions/runs/52110485824, run two https://github.com/osama-shaheen7/container-image-optimization/actions/runs/52112589908, run four https://github.com/osama-shaheen7/container-image-optimization/actions/runs/52117041058. Between runs the Dockerfile, the harness and the dependency installation all changed, so the runs are not controlled repeats of one another; run one is context, not a baseline. The runners are also separate machines with different CPUs, which the table below shows. Median cold start, seconds:
 
-| Variant | First run | Second run (the table above) |
-| --- | ---: | ---: |
-| `naive` | 4.819 | 2.878 |
-| `opt-baked` | 4.256 | 4.488 |
-| `opt-mount` | 3.965 | 3.268 |
-| `opt-lazy` | 7.196 | 5.668 |
+| Variant | Run one | Run two | Latest run (tables above) |
+| --- | ---: | ---: | ---: |
+| `naive` | 4.819 | 2.878 | 4.162 |
+| `opt-baked` | 4.256 | 4.488 | 3.255 |
+| `opt-mount` | 3.965 | 3.268 | 4.542 |
+| `opt-lazy` | 7.196 | 5.668 | 4.996 |
 
-Within a run the spread is tight: the interquartile range of ten trials is a few hundredths of a second. Between runs the figures move much more, and the naive and optimized images swap places. Because the optimized build also changed between the runs, the two runs are not a controlled comparison of that difference; run one is reported as context, and the honest reading is that cold-start differences of this size are not established either way. The runners are separate machines with different CPUs, which is one plausible source. Two consequences, and the report holds to both: no cold-start win is claimed for the optimizations, and only differences that survive both runs are treated as real.
+The optimized image was faster than the naive one in two of the three runs and slower in one, and the same image moved by up to 1.9 s between runs. Differences of that size are therefore not attributable to the optimizations, and the report does not attribute them.
+
+Within a run the spread is tight: the interquartile range of ten trials is a few hundredths of a second. Between runs the same image moves by up to 1.9 s. Cold-start differences of that size are not attributable to the image, and the one comparison that looked stable in an earlier draft, baked versus mounted, changed sign between runs, so it is not reported as an effect.
 
 **What does survive both runs** is the weight strategy. Fetching weights at startup cost about 3.2 s more than a mount in the first run and about 2.4 s in the second, every time, in the model-load stage: that is a download that a baked or mounted image never pays. Baking versus mounting is the smaller trade: 235.5 MiB of packed image (about 259 MiB on disk). Within run two, mounting was 1.22 s faster than baking. Run one showed 0.29 s the same way, but it used a different optimized build, so it is context rather than confirmation; the direction is reported, the size of the gap is not.
 
