@@ -1,0 +1,10 @@
+# Keep the build context to what the image actually needs.
+.git
+.github
+results
+report.md
+README.md
+**/__pycache__
+**/*.pyc
+.venv
+weights/.cache

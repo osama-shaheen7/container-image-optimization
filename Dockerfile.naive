@@ -1,0 +1,17 @@
+# Baseline image: the pattern most projects start from. Kept deliberately naive
+# so the before/after comparison is real rather than a straw man dressed up:
+#   * full python:3.11 base instead of slim
+#   * unpinned dependencies, so pip resolves whatever is newest (and, for torch on
+#     Linux, pulls the CUDA wheels and the nvidia-* libraries with it)
+#   * everything in one stage, running as root, no cache cleanup
+FROM python:3.11
+WORKDIR /app
+COPY app/ /app/
+RUN pip install torch transformers fastapi uvicorn
+COPY weights/ /models/
+ENV MODEL_DIR=/models \
+    OMP_NUM_THREADS=2 \
+    MKL_NUM_THREADS=2 \
+    TORCH_NUM_THREADS=2
+EXPOSE 8000
+CMD ["/bin/sh", "/app/entrypoint.sh"]

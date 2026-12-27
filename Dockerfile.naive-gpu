@@ -1,0 +1,11 @@
+# GPU reference point: the realistic "just use the vendor image" starting point for
+# a CUDA inference service. Built and measured for SIZE only - this runner has no
+# GPU, so nothing here is run and no GPU latency is claimed.
+FROM pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime
+WORKDIR /app
+COPY app/ /app/
+RUN pip install transformers fastapi uvicorn
+COPY weights/ /models/
+ENV MODEL_DIR=/models
+EXPOSE 8000
+CMD ["/bin/sh", "/app/entrypoint.sh"]
