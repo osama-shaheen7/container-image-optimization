@@ -9,6 +9,7 @@ import argparse
 import datetime
 import json
 import os
+import statistics
 import subprocess
 import sys
 import time
@@ -41,6 +42,11 @@ def sh(cmd, check=True, timeout=7200):
 
 def host_info():
     info = {}
+    try:
+        info["storage_driver"] = sh("docker info -f '{{.Driver}}'").stdout.strip()
+        info["driver_status"] = sh("docker info -f '{{.DriverStatus}}'").stdout.strip()[:400]
+    except Exception:  # noqa: BLE001
+        pass
     try:
         info["docker"] = sh("docker version --format '{{.Server.Version}}'").stdout.strip()
     except Exception as exc:  # noqa: BLE001
@@ -92,9 +98,19 @@ def build(variant, cfg, tag):
 
 
 def image_size(tag):
-    raw = sh(["docker", "image", "inspect", tag, "--format", "{{.Size}}"]).stdout.strip()
-    size = int(raw)
-    return size, round(size / 2**20, 1)
+    """Three numbers, because they answer different questions:
+    .Size is whatever the local image store reports (with the containerd store this
+    is packed content), docker save is the uncompressed tar a pull would unpack to,
+    and du inside the container is what actually occupies disk."""
+    reported = int(sh(["docker", "image", "inspect", tag, "--format", "{{.Size}}"]).stdout.strip())
+    saved = sh("docker save %s | wc -c" % tag).stdout.strip()
+    unpacked = None
+    try:
+        out = sh(["docker", "run", "--rm", "--entrypoint", "/bin/sh", tag, "-c", "du -sb / 2>/dev/null | cut -f1"]).stdout.strip()
+        unpacked = int(out) if out.isdigit() else None
+    except Exception:  # noqa: BLE001
+        unpacked = None
+    return reported, round(reported / 2**20, 1), int(saved), unpacked
 
 
 def image_layers(tag):
@@ -211,9 +227,13 @@ def main():
     }
 
     record["build_seconds"] = build(variant, cfg, tag)
-    size_bytes, size_mib = image_size(tag)
+    size_bytes, size_mib, saved_bytes, unpacked_bytes = image_size(tag)
     record["image_size_bytes"] = size_bytes
     record["image_size_mib"] = size_mib
+    record["image_save_bytes"] = saved_bytes
+    record["image_save_mib"] = round(saved_bytes / 2**20, 1)
+    record["rootfs_bytes"] = unpacked_bytes
+    record["rootfs_mib"] = round(unpacked_bytes / 2**20, 1) if unpacked_bytes else None
     record["layers"] = image_layers(tag)
     record["disk_free_gib_after_build"] = disk_free_gib()
 
@@ -228,6 +248,7 @@ def main():
         record["trials"] = trials
         good = [t["cold_start_s"] for t in trials if "cold_start_s" in t]
         record["cold_start_median_s"] = median(good)
+        record["cold_start_iqr_s"] = [round(statistics.quantiles(good, n=4)[0], 3), round(statistics.quantiles(good, n=4)[2], 3)] if len(good) >= 4 else None
         record["cold_start_min_s"] = min(good) if good else None
         record["cold_start_max_s"] = max(good) if good else None
         warm_all = [v for t in trials for v in t.get("warm_predict_ms", []) if isinstance(v, (int, float))]

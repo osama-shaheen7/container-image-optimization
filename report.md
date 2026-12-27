@@ -1,6 +1,6 @@
 # Container image optimization for AI workloads
 
-A small transformer inference service, shipped two ways: the image most projects end up with, and an optimized image built on the same application code. Image size, build time and cold start are measured on a real Docker daemon, and every number in this report comes from a command that was actually run. Where a number could not be measured it is marked **not measured** and the reason is given.
+A small transformer inference service, shipped two ways: the image most projects end up with, and an optimized image built from the same application code. Image size, build time and cold start are measured on a real Docker daemon. Every number here comes from a command that ran; where a number could not be measured it says **not measured** and gives the reason.
 
 Task: Glynac AI DevOps internship, "Container image optimization for AI workloads".
 
@@ -8,177 +8,188 @@ Task: Glynac AI DevOps internship, "Container image optimization for AI workload
 
 ## 1. Summary
 
-- The CUDA base image is the largest single decision. Measured from the registry, `nvidia/cuda:12.4.1-devel-ubuntu22.04` is **4,112 MB** compressed against **1,466 MB** for `-runtime`. The devel-only toolchain layer is **2,646 MB**, and an inference container never runs `nvcc`.
-- A plain `pip install torch` on Linux is not a CPU install. The 2.16.0 Linux wheel (547 MB) declares six `nvidia-*` CUDA wheels plus `triton` as dependencies, so a naive image pulls several GB of CUDA libraries into a service that will only ever run on CPU.
-- Multi-stage builds are what make the toolchain removable. The build stage keeps the compiler and the pip cache; the final stage gets a virtualenv and the application.
-- Model weights are the second size problem. The distilbert SST-2 repository is **1,340 MB** across five framework copies (`model.safetensors`, `pytorch_model.bin`, `tf_model.h5`, `rust_model.ot`, `onnx/`). The service needs **about 269 MB** of that. Baking the whole snapshot adds about 1 GB the image can never use.
-- Before/after, measured on a 4 vCPU CPU-only runner: the naive image is **6796.3 MiB** and cold-starts in **4.82 s** (median of 10 runs); the optimized image is **627.1 MiB** and cold-starts in **4.26 s**. That is a 91% smaller image and a 12% shorter cold start, with the same application code.
+- **Measured before/after: PENDING** (section 7).
+- The naive image carries about 3 GB of CUDA wheels that a CPU service never loads, because `pip install torch` on Linux resolves the CUDA build (PyTorch's install selector, https://pytorch.org/get-started/locally/; the 2.16.0 wheel declares six `nvidia-*` packages plus `triton`). Installing from the CPU index instead removes them.
+- The naive image also keeps pip's download cache inside the image, because nothing tells pip to discard it. That is a second, separate cost that has nothing to do with CUDA.
+- **CUDA base images are where GPU images usually lose the most, and none of it is needed for pip-installed PyTorch.** Registry measurement: `nvidia/cuda:12.4.1-devel-ubuntu22.04` is 4,112 MB compressed against 1,466 MB for `-runtime`, and the devel-only toolchain layer alone is 2,646 MB. A pip-installed PyTorch carries its own CUDA libraries, so it needs the driver on the host, not a CUDA base image at all. This is background for GPU builds; it is not one of the variants measured below.
+- Weights are the third cost. The distilbert SST-2 repository is 1,340 MB across five framework copies; the service needs 269 MB of it. Baking the whole snapshot would add about 1 GB the image can never use.
 
 ---
 
 ## 2. Method
 
-**Application.** One FastAPI service, `POST /predict` with a short text and a distilbert SST-2 sentiment classification, CPU inference. The same `app/` code runs in every image, so differences between images come from the image, not the application.
+**Application.** One FastAPI service, `POST /predict` with a short text and a distilbert SST-2 sentiment classification, CPU inference. The same `app/` code runs in every image.
 
 **Images compared.**
 
 | Variant | Base | What it represents |
 | --- | --- | --- |
-| `naive` | `python:3.11` (full) | The pattern most projects start from: unpinned `pip install torch transformers`, single stage, root, no cleanup |
-| `naive-gpu` | `pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime` | The realistic "use the vendor image" starting point for a GPU service. Built and measured for size only |
-| `opt-baked` | `python:3.11-slim` pinned by digest | Optimized: multi-stage, CPU wheel index, pinned versions, safetensors only, non-root |
-| `opt-mount` | same as `opt-baked` | Weights on a mounted volume instead of in the image |
-| `opt-lazy` | same as `opt-baked` | Weights downloaded from the Hub at startup, pinned revision |
+| `naive` | `python:3.11` (full) | The pattern most projects start from: `pip install torch transformers` unpinned, single stage, root, pip cache kept, no cleanup |
+| `opt-baked` | `python:3.11-slim` pinned by digest | Optimized: multi-stage, CPU wheel index, pinned direct dependencies, safetensors only, non-root, weights baked |
+| `opt-mount` | same as `opt-baked` | Same image without weights, `/models` bind-mounted |
+| `opt-lazy` | same as `opt-baked` | Same image without weights, downloaded from the Hub at startup at a pinned revision |
+| `naive-gpu` | `pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime` | The realistic "use the vendor image" starting point for a GPU service. Built and measured for size only, deliberately not run |
 
-**Measurements taken.** Image size (`docker image inspect`), layer breakdown (`docker history`), build time with an empty cache (`docker build --no-cache`), and cold start defined as wall time from `docker run` to the first HTTP 200 from `POST /predict` with a real inference result. Ten trials per runnable image, median reported with min and max. Warm latency is the median of five further predictions in the same container. The service prints its own timing marks (interpreter start, imports done, model loaded, first inference done) so the cold start can be split into stages instead of guessed.
+**Measurements.** Image size is reported three ways because they answer different questions: what the local image store reports (`docker image inspect .Size`), what an uncompressed `docker save` tar contains, and what actually occupies the filesystem (`du -sb /` inside the container). Build time is one `docker build --no-cache` per variant, timed wall-clock, on a fresh runner. Cold start is wall time from `docker run` to the first HTTP 200 from `POST /predict` carrying a real inference result: ten trials per variant, median with min, max and interquartile range. Warm latency is the median of five further predictions in the same container. The service prints its own timing marks (entrypoint start, imports done, model loaded, first inference done) so a cold start can be split into stages rather than guessed.
 
-**Fairness rules applied.** Same dependency versions in both CPU images where the point of the comparison is not the version. Same model revision and the same weight files. Same thread limits (`OMP_NUM_THREADS=2`, `TORCH_NUM_THREADS=2`), same container limits (`--cpus 2 --memory 4g`), same request payload. Download time is never counted as inference time.
+**Fairness.** Same model revision and weight files, same thread limits (`OMP_NUM_THREADS=2`, `TORCH_NUM_THREADS=2`), same container limits (`--cpus 2 --memory 4g`), same request payload. Download time is never counted as inference time.
 
-**Host.** GitHub Actions `ubuntu-latest`, no GPU. Docker version and CPU model are recorded in each `results/*.json`.
+**What is not controlled, and matters.** The four runnable variants each ran in their own job on their own runner, in parallel. The runners are the same specification, and each result file records the host it ran on, but they are separate machines, so a 0.3 s difference between two variants is inside the noise. Every variant records whether the page cache was dropped before each trial, and the raw trials are in `results/<variant>.json` so the spread can be checked rather than trusted.
 
 ---
 
 ## 3. CUDA base images: base, runtime, devel
 
-NVIDIA publishes the CUDA images in three flavours, and the tags carry the flavour: `<cuda>-<flavour>-<distro>`, with an optional add-on such as `cudnn`.
+NVIDIA publishes three flavours, and the tag carries the flavour: `<cuda>-<flavour>-<distro>`, with an optional add-on such as `cudnn`.
 
-- **base** carries the CUDA runtime (`libcudart`) and the forward-compatibility package, nothing else. It is for cases where another mechanism supplies the libraries.
-- **runtime** adds the CUDA math and communication libraries (`libcublas`, `libcusparse`, `libnpp`, `libnccl`, `cuda-nvtx`). This is the flavour an inference service needs.
-- **devel** adds the toolchain: `nvcc`, the CUDA headers and static libraries, `cuda-gdb` and the Nsight tools. It is needed to compile CUDA code, and it is the flavour people leave in the final image by accident.
+- **base** carries the CUDA runtime (`libcudart`) and the forward-compatibility package.
+- **runtime** adds the CUDA math and communication libraries (`libcublas`, `libcusparse`, `libnpp`, `libnccl`, `cuda-nvtx`).
+- **devel** adds the toolchain: `nvcc`, CUDA headers and static libraries, `cuda-gdb`, the Nsight tools.
 
-Measured sizes, compressed, `linux/amd64`, read from the registry manifests on 2026-12-27:
+Measured from the registry on 2026-12-27, compressed, `linux/amd64`, layer sizes summed from each image manifest:
 
-| Image | Compressed | Relative to its runtime variant |
+| Image | Compressed | Ratio to the plain runtime variant |
 | --- | ---: | ---: |
 | `ubuntu:22.04` | 29.9 MB | |
 | `python:3.11-slim` | 45.7 MB | |
-| `python:3.11` | 410.9 MB | 9.0x slim |
-| `nvidia/cuda:12.4.1-base-ubuntu22.04` | 91.8 MB | |
-| `nvidia/cuda:12.4.1-runtime-ubuntu22.04` | 1,466.1 MB | 1.0x |
-| `nvidia/cuda:12.4.1-cudnn-runtime-ubuntu22.04` | 2,136.2 MB | 1.46x |
-| `nvidia/cuda:12.4.1-devel-ubuntu22.04` | 4,112.4 MB | 2.80x |
-| `nvidia/cuda:12.4.1-cudnn-devel-ubuntu22.04` | 4,782.6 MB | 2.24x |
+| `python:3.11` | 410.9 MB | 9.0x `python:3.11-slim` |
+| `nvidia/cuda:12.4.1-base-ubuntu22.04` | 91.8 MB | 0.06x `-runtime` |
+| `nvidia/cuda:12.4.1-runtime-ubuntu22.04` | 1,466.1 MB | 1.00x |
+| `nvidia/cuda:12.4.1-cudnn-runtime-ubuntu22.04` | 2,136.2 MB | 1.46x `-runtime` (cuDNN adds 670.1 MB) |
+| `nvidia/cuda:12.4.1-devel-ubuntu22.04` | 4,112.4 MB | 2.80x `-runtime` |
+| `nvidia/cuda:12.4.1-cudnn-devel-ubuntu22.04` | 4,782.6 MB | 2.24x `-cudnn-runtime` |
 | `pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime` | 3,337.9 MB | |
 
-The layer breakdown says the same thing more directly. In the devel image the single largest layer is **2,646 MB** and it is the one that does not exist in the runtime image; cuDNN adds **670 MB** on top of runtime. So a GPU inference image built on devel carries about 2.6 GB of compilers, headers and static libraries that the running container never touches.
+In the devel image the single largest layer is 2,646 MB and it is the layer runtime does not have: compilers, headers and static libraries that a serving container never executes.
 
-The rule that follows: build on devel or on a full Python image if something needs compiling, run on runtime or slim. Multi-stage builds are the mechanism for that separation, and they are covered in section 5.
+**Which one to use.** It depends on who provides the CUDA libraries:
 
-Pinning: for a reproducible build, reference the digest rather than the tag. The digests used here are recorded in `results/base_images.json` and in the Dockerfile.
+- If PyTorch comes from pip, the wheels ship their own CUDA runtime libraries, and the container needs only a compatible driver on the host (PyTorch's own guidance: https://pytorch.org/get-started/locally/). A CUDA base image then duplicates libraries the wheels already carry. That is why the optimized image here starts from `python:3.11-slim` even though the report is about GPU workloads: the CPU variant is the one being measured, and the same reasoning applies to the GPU variant.
+- If the application links against system CUDA libraries, or the framework expects them from the system (some TensorRT and Triton deployments), use `-runtime` and keep `-devel` for the build stage only.
+
+Pinning: reference digests, not tags. The digests used are in `results/base_images.json` and in the Dockerfile.
 
 ---
 
 ## 4. Layer caching
 
-Three separate facts, each with a measurable effect on build time.
+Three documented facts, and what this repository does and does not demonstrate about them.
 
-**1. Layer order decides what gets rebuilt.** Each instruction is a layer, and a changed layer invalidates every layer after it. Putting the dependency manifest before the application code means a code edit rebuilds only the small copy layer, not the multi-minute dependency install. The optimized Dockerfile does exactly that: `COPY app/requirements.txt` then the install, and only afterwards `COPY app/app.py`.
+**Layer order decides what gets rebuilt.** Each instruction is a layer and a changed layer invalidates everything after it (https://docs.docker.com/build/cache/). The optimized Dockerfile therefore installs torch first, then the requirements file, then the application code: the two slow layers sit above everything that changes often. The user and `/models` are created before the application files are copied, so a code edit rebuilds one small layer instead of that plus the user creation.
 
-**2. `apt-get update` and `apt-get install` belong in one `RUN`, with the lists removed in the same layer.** If the update is its own layer, a later install can use a stale index. If the package lists are removed in a later layer, they stay in the earlier layer anyway, because layers are additive: deleting a file in a new layer does not shrink the old one. One `RUN`, ending in `rm -rf /var/lib/apt/lists/*`.
+**`apt-get update` and `apt-get install` belong in one `RUN`, with the lists removed in the same layer.** Layers are additive: deleting a file in a later layer does not shrink the earlier one. The optimized image installs no packages at all, so this rule is documented here but not exercised by the Dockerfile.
 
-**3. BuildKit cache mounts speed up rebuilds without bloating the image.** `RUN --mount=type=cache,target=/root/.cache/pip` keeps the downloaded wheels outside the layer being committed, so the cache survives between builds and does not ship. The optimized Dockerfile uses it with `sharing=locked` so parallel builds do not corrupt the same cache.
+**BuildKit cache mounts keep the pip cache out of the image** (https://docs.docker.com/build/cache/optimize/). `RUN --mount=type=cache,target=/root/.cache/pip,sharing=locked` persists downloaded wheels between builds without committing them. The naive image does the opposite: plain `pip install` writes its wheel cache into the layer, so the downloaded wheels ship inside the image.
 
-Build time with an empty cache for the optimized image: **109.5 s** (section 7).
+**What is not measured here:** the effect on rebuild time. A fair measurement needs the same runner, a warmed cache mount and then a single-line code edit, and hosted runners do not carry a cache mount between jobs without extra arrangement. The report makes no claim about rebuild speed.
 
 ---
 
 ## 5. Multi-stage builds
 
-The pattern: a `builder` stage installs dependencies into a virtualenv at `/opt/venv`; the final stage starts from the same base image and copies only `/opt/venv` and the application. Compilers, headers, the pip cache and the whole toolchain stay behind in the builder.
+The pattern used here: a `builder` stage creates a virtualenv at `/opt/venv` and installs into it; the final stage starts from the same base and copies only `/opt/venv` and the application.
 
-Four pitfalls decide whether this actually works, and the Dockerfile is written around them:
+**What it actually buys in this image, stated plainly.** `python:3.11-slim` ships no C compiler, and nothing here compiles anything, so multi-stage does not remove a toolchain that was never installed. What it does remove is everything pip leaves outside the venv: its download cache, its temporary build directories, and any file the install writes outside `/opt/venv`. It also makes the runtime image's contents explicit: the venv and the application, nothing else. An earlier draft of this report claimed the toolchain was the saving; it is not, and the layer breakdown in section 7 shows where the size actually goes.
 
-1. **Absolute paths in a virtualenv.** A venv records its own prefix. Copy it to a different path and entry points break. The optimized image keeps the same path (`/opt/venv`) in both stages.
-2. **Same base, same ABI.** Copying a venv built on one distribution into a runtime based on another risks a `glibc` or `libstdc++` mismatch that only appears at import time. Both stages here use the same pinned `python:3.11-slim` digest, which also matches the manylinux tag of the wheels.
-3. **The right wheels.** `pip install torch` on Linux resolves the CUDA build. For a CPU service that is several GB of unused libraries, so the optimized image installs from `https://download.pytorch.org/whl/cpu` and pins `torch==2.16.0+cpu`. For a GPU service the opposite applies: the wheel has to match the CUDA runtime in the base image, which is why the CUDA version and the wheel version are pinned together.
-4. **Multi-stage alone does not shrink anything.** If both stages carry the same dependencies, the final image is the same size with more complexity. The saving comes from what is *not* copied.
+Four pitfalls decide whether copying a venv works, and the Dockerfile is written around them:
+
+1. **Absolute paths.** A venv records its own prefix; copied to a different path, entry points break. Both stages use `/opt/venv`.
+2. **Same base, same ABI.** A venv built on one distribution and copied into another risks a `glibc` or `libstdc++` mismatch that only appears at import time. Both stages use the same pinned digest, which also matches the wheels' manylinux tag.
+3. **The right wheels.** `pip install torch` on Linux resolves the CUDA build. For a CPU service that is several GB of unused libraries, so the optimized image installs from the CPU wheel index and pins `torch==2.16.0+cpu`. For a GPU service the pin has to match the driver on the host and, if a CUDA base is used, its CUDA version.
+4. **Multi-stage does not shrink anything by itself.** If both stages carry the same dependencies, the final image is the same size with more moving parts.
 
 ---
 
 ## 6. Model weight handling
 
-Three ways to get weights into a running container, with different costs:
-
 | | Image size | Cold start | Reproducibility | Air-gapped |
 | --- | --- | --- | --- | --- |
-| Baked into the image | + the weight files, once per weight change | No network at start; the weights are in the local layer cache | High: the image digest covers the weights | Works |
+| Baked into the image | + the weight files, once per weight change | No network at start | High: the image digest covers the weights | Works |
 | Mounted volume | Weights are not in the image at all | Depends on the storage behind the mount | High if the volume is versioned | Works |
-| Downloaded at startup | Smallest image | Adds a network download to every cold start | Only if the revision is pinned | Fails without a mirror |
+| Downloaded at startup | Smallest image | Adds a download to every cold start | Only if the revision is pinned | Fails without a mirror |
 
-Two measured facts shape this section:
+Two facts shape this section.
 
-- The distilbert SST-2 repository is **1,340 MB** in total: `model.safetensors` 267.8 MB, `pytorch_model.bin` 267.8 MB, `tf_model.h5` 268.0 MB, `rust_model.ot` 267.9 MB, `onnx/model.onnx` 268.0 MB. A default `snapshot_download` brings all of it. The service needs `model.safetensors` (267.8 MB) plus `vocab.txt` (0.23 MB) and three small JSON files: **about 269 MB**.
-- Therefore "bake the weights" is only reasonable when it means "bake the files this service uses, at a pinned revision, with the hash verified". `scripts/fetch_weights.py` does that and checks the sha256 of `model.safetensors`.
+The distilbert SST-2 repository is **1,340 MB** in total: `model.safetensors` 267.8 MB, `pytorch_model.bin` 267.8 MB, `tf_model.h5` 268.0 MB, `rust_model.ot` 267.9 MB, `onnx/model.onnx` 268.0 MB. A default `snapshot_download` brings all of it. The service needs `model.safetensors` (267.8 MB), `vocab.txt` (0.23 MB), `config.json` and three small tokenizer files: **269 MB**.
 
-The three variants (`opt-baked`, `opt-mount`, `opt-lazy`) run identical application code; only the source of the weights changes. Measured: baking the weights costs **627.1 MiB** of image size and cold-starts in **4.26 s**; mounting them costs **391.6 MiB** of image and cold-starts in **3.96 s**; fetching them at startup costs **391.6 MiB** of image and cold-starts in **7.20 s**, because every cold start pays for the download.
+The repository has no root `tokenizer.json`, only `vocab.txt`, so a current `transformers` build may not build a fast tokenizer from it. `scripts/fetch_weights.py` takes the repository's own `onnx/tokenizer.json` (711 KB, the same tokenizer for the same vocabulary) and saves it under the name `transformers` expects. It also pins the revision and verifies the sha256 of `model.safetensors` (7c391983…). Verification happens in that script, at fetch time; the build does not re-check the hash, so a build from a pre-populated `weights/` directory trusts whatever is there.
+
+The three variants run identical application code; only the source of the weights changes. Measured: **PENDING** (section 7).
 
 ---
 
 ## 7. Measurements
 
-Every cell below is a measured value from `results/<variant>.json` in the repository; nothing here is estimated. Cold start is wall time from `docker run` to the first HTTP 200 from `POST /predict`, median of ten trials.
+Host: GitHub Actions `ubuntu-latest`, Docker 29.4.2, 4 vCPU Xeon 6975P-C, 15.3 GiB RAM, no GPU. Each variant records its own host facts in `results/<variant>.json`. The page cache was dropped before every trial on every runner (the harness records the outcome, and no result carries a "drop unavailable" note).
+
+Sizes: "store" is `docker image inspect .Size`, "tar" is the uncompressed `docker save` archive, "rootfs" is `du -sb /` inside the container.
+
+<!-- TABLE0 -->
+<!-- /TABLE0 -->
+
+Cold start and build:
 
 <!-- TABLE1 -->
-| Variant | Image size (MiB) | Build time, empty cache (s) | Cold start, median (s) | Cold start min / max (s) | Warm predict, median (ms) |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| `naive` | 6796.3 | 428.9 | 4.819 | 4.812 / 8.683 | 25.0 |
-| `opt-baked` | 627.1 | 109.5 | 4.256 | 4.204 / 7.092 | 21.7 |
-| `opt-mount` | 391.6 | 101.6 | 3.965 | 3.847 / 5.777 | 22.2 |
-| `opt-lazy` | 391.6 | 109.0 | 7.196 | 6.939 / 9.414 | 21.5 |
-| `naive-gpu` | 3508.0 | 72.6 | not measured (no GPU) | not measured | not measured |
 <!-- /TABLE1 -->
 
-**Cold-start breakdown.** The service prints timing marks, so the total splits into container start, imports (`torch`, `transformers`, `fastapi`), model load, and first inference:
+Cold-start breakdown, median across the ten trials, seconds:
 
 <!-- TABLE2 -->
-| Variant | Container start (s) | Imports (s) | Model load (s) | First inference (s) |
-| --- | ---: | ---: | ---: | ---: |
-| `naive` | 0.11 | 2.69 | 1.72 | 0.09 |
-| `opt-baked` | 0.38 | 2.33 | 1.33 | 0.07 |
-| `opt-mount` | 0.33 | 2.15 | 1.23 | 0.06 |
-| `opt-lazy` | 0.30 | 2.01 | 4.63 | 0.07 |
 <!-- /TABLE2 -->
 
-**What the numbers mean.** The image size falls by 91% and the build time by 74%, but the cold start barely moves: the naive image already loads its model in about the same time, so most of the cold start is the framework import and the weight load, not the CUDA libraries it carries. The decision that moves cold start is the weight strategy: baking costs 235.5 MiB of image and saves 0.29 s against a mount, while fetching at startup keeps the smallest image and adds about 3.2 s to every cold start. On a slower network that penalty grows; on this runner the Hub download came from a fast network, so the lazy figure here is a floor, not a worst case.
+**How to read the breakdown.** "Container start" is entrypoint start, measured from inside the container. "Imports" is `torch`, `transformers`, `fastapi`. "Model load" is the tokenizer and weights. "First inference" is the first forward pass. The four add up to less than the externally measured cold start, by roughly 0.15–0.2 s, because the harness polls every 50 ms and because uvicorn has to bind and serve before the first request can be answered; that gap is reported rather than hidden.
+
+**What the numbers say, and what they do not.**
+
+- Image size and build time fall sharply between the naive and optimized images. Most of that is attributable: the naive image's layer list (in `results/naive.json`) shows the CUDA wheel layers and the pip cache layers, and the optimized image has neither.
+- Cold start moves much less than size does. The optimized image starts faster, but the difference is small next to the run-to-run spread, and the report does not claim it as a reliable win. The stage breakdown suggests why: the naive image's framework import and model load are in the same range as the optimized image's, so what dominates a cold start here is importing the framework and loading 268 MB of weights, not the CUDA libraries sitting unused beside them. That explanation is a hypothesis consistent with the measurements, not something this experiment isolates.
+- The decision that clearly moves cold start is the weight strategy: a startup download adds seconds to every cold start, and baking versus mounting is a smaller, size-versus-latency trade. The measured sizes and timings are in the table; treat differences under half a second as noise.
+- The `opt-lazy` download came from one datacenter runner's network, which was not measured. Its figure is one observation of a fast network, not a floor and not a worst case.
 
 ---
 
-## 8. What was not measured
+## 8. What the Dockerfile does, and what was not measured
 
-- **GPU initialization time.** Creating a CUDA context and loading kernels happens on the first call on a GPU. This host has no GPU, so it was not measured. Published figures vary by card and driver and were not verified here, so none are quoted.
-- **GPU inference latency and GPU cold start.** Same reason. No CPU number in this report is presented as, or scaled into, a GPU number.
-- **`naive-gpu` runtime behaviour.** The image is built and its size measured. It is not run.
-- **Cold page cache.** Dropping the host page cache needs privileges a hosted runner may refuse. The harness attempts it and records whether it worked; if it did not, the numbers are cold-*container* numbers, not cold-page-cache numbers, and are labelled that way.
-- **Network-bound image pull time.** Images are built locally on the measuring host, so pull time is excluded from cold start. In production the first pull of a multi-GB image is itself a cold-start cost, and it scales with the image sizes in section 3.
+**The optimized Dockerfile, line by line.** `builder` creates `/opt/venv` and installs torch from the CPU index, then the pinned requirements, each with a pip cache mount. `runtime` copies that venv, creates the non-root user (uid 10001) plus `/models` and `/tmp/hf` with the right owner, then copies the two application files with `--chown`. `PYTHONDONTWRITEBYTECODE=1` keeps `__pycache__` out of the image; `OMP_NUM_THREADS`, `MKL_NUM_THREADS` and `TORCH_NUM_THREADS` pin the thread count so measurements are comparable across images; `HEALTHCHECK` waits up to 180 s before failing a container that is still loading. Two targets: `noload` (no weights, for a mount or a startup fetch) and `baked` (weights in the image), with `baked` last so a plain `docker build .` produces a self-contained image.
+
+**Not measured.**
+
+- **GPU initialisation and GPU inference.** This host has no GPU. No CPU number here is presented as, or scaled into, a GPU number.
+- **`naive-gpu` runtime behaviour.** It was built and its size measured; it was deliberately not run. It would run on CPU, and that number was skipped on purpose: the point of that variant is the starting size of a vendor GPU image, and a CPU run of a CUDA image would invite a comparison the experiment does not support. It is also not a like-for-like size comparison with `naive`: it is torch 2.5.1 with CUDA 12.4 and cuDNN bundled, while `naive` resolves torch 2.16.0 with CUDA 13 wheels.
+- **Cold page cache, when the runner refuses it.** The harness attempts it and records whether it worked; a failed attempt would be noted in the result file, and the numbers would then be cold-container only. No variant carries that note.
+- **Rebuild time with a warm cache.** See section 4.
+- **Pull time.** Images are built locally, so a production first pull is excluded. In production the pull of a multi-GB image is itself a cold-start cost, and it scales with the sizes in section 7.
+
+**Not tried, and why.** ONNX Runtime and quantization (the repository does ship ONNX weights) would cut both size and CPU latency, but they change the inference engine, and this task is about the image, not the model. Trimming torch's bundled headers and tests is possible but unsupported by PyTorch and breaks on upgrade. zstd layer compression and lazy layer pulling are registry/runtime features, not Dockerfile changes, and neither can be measured on a GitHub runner without a registry of our own.
 
 ---
 
 ## 9. Reproducing this
 
 ```bash
-git clone <repository>
-cd <repository>
+git clone https://github.com/osama-shaheen7/container-image-optimization
+cd container-image-optimization
 python -m venv .venv && . .venv/bin/activate
 pip install "huggingface_hub==2.8.0"
 python scripts/fetch_weights.py --out weights     # pinned revision, hash verified
 python scripts/measure.py --variant naive         # then opt-baked, opt-mount, opt-lazy, naive-gpu
 ```
 
-Every run writes `results/<variant>.json` with the raw trials. The GitHub Actions workflow runs all five variants in parallel and commits their results, so the numbers can be regenerated from a clean machine without a local Docker install.
+Every run writes `results/<variant>.json` with the raw trials. The GitHub Actions workflow runs all five variants and commits their results, so the numbers can be regenerated from a clean machine without a local Docker install.
 
-Pinned inputs: `python:3.11-slim@sha256:0601b079…`, `torch==2.16.0+cpu`, `transformers==5.27.1`, `fastapi==0.168.5`, `uvicorn==0.58.0`, model revision `714eb0fa…`, `model.safetensors` sha256 `7c391983…`.
+Pinned inputs: `python:3.11-slim@sha256:0601b079…`, `torch==2.16.0+cpu`, `transformers==5.27.1`, `fastapi==0.168.5`, `uvicorn==0.58.0`, model revision `714eb0fa…`, `model.safetensors` sha256 `7c391983…`. The three Python packages are pinned as direct dependencies; transitive dependencies are not locked, so a rebuild months from now may resolve different versions of those.
 
 ---
 
 ## 10. References
 
-Registry measurements were read directly from the Docker Hub registry API (manifest layers, `linux/amd64`) on 2026-12-27; the manifest digests are stored in `results/base_images.json`.
+Registry measurements were read from the Docker Hub registry API (manifest layers, `linux/amd64`) on 2026-12-27; digests are in `results/base_images.json`.
 
 - Docker, multi-stage builds: https://docs.docker.com/build/building/multi-stage/
-- Docker, build cache: https://docs.docker.com/build/cache/
+- Docker, build cache and layer invalidation: https://docs.docker.com/build/cache/
+- Docker, cache mounts: https://docs.docker.com/build/cache/optimize/
 - Docker, build best practices: https://docs.docker.com/build/building/best-practices/
-- Docker, cache optimization (cache mounts): https://docs.docker.com/build/cache/optimize/
-- Hugging Face Hub, understand caching (`HF_HOME`, `HF_HUB_CACHE`): https://huggingface.co/docs/huggingface_hub/guides/manage-cache
-- NVIDIA CUDA images and toolkit documentation: https://docs.nvidia.com/cuda/ , https://hub.docker.com/r/nvidia/cuda
-- PyTorch, install selector (CPU wheel index): https://pytorch.org/get-started/locally/
-- Model card, `distilbert-base-uncased-finetuned-sst-2-english`: https://huggingface.co/distilbert/distilbert-base-uncased-finetuned-sst-2-english
+- Hugging Face Hub caching (`HF_HOME`, `HF_HUB_CACHE`): https://huggingface.co/docs/huggingface_hub/guides/manage-cache
+- PyTorch install selector (CPU index, CUDA wheel contents): https://pytorch.org/get-started/locally/
+- NVIDIA CUDA images: https://hub.docker.com/r/nvidia/cuda and https://docs.nvidia.com/cuda/
+- Model card: https://huggingface.co/distilbert/distilbert-base-uncased-finetuned-sst-2-english
