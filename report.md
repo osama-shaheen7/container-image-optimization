@@ -8,7 +8,7 @@ Task: Glynac AI DevOps internship, "Container image optimization for AI workload
 
 ## 1. Summary
 
-- **Measured before/after: PENDING** (section 7).
+- **Measured before/after.** On disk (`du` inside the container) the naive image is **10,342.8 MiB (10.1 GiB)** and the optimized image is **1,695.6 MiB**: 84% less. As packed content, which is what `docker image inspect` reports on this store and what a pull transfers, it is **6,796.2 MiB against 627.1 MiB**, 91% less. Build time falls from **317.1 s to 112.2 s**. Cold start does **not** reliably improve: **2.878 s** for the naive image against **4.488 s** for the optimized one in this run, and **4.819 s** against **4.256 s** in an earlier run of the same workflow. The ranking flips between runs, so this report claims no cold-start win from the optimizations and says why in section 7.
 - The naive image carries about 3 GB of CUDA wheels that a CPU service never loads, because `pip install torch` on Linux resolves the CUDA build (PyTorch's install selector, https://pytorch.org/get-started/locally/; the 2.16.0 wheel declares six `nvidia-*` packages plus `triton`). Installing from the CPU index instead removes them.
 - The naive image also keeps pip's download cache inside the image, because nothing tells pip to discard it. That is a second, separate cost that has nothing to do with CUDA.
 - **CUDA base images are where GPU images usually lose the most, and none of it is needed for pip-installed PyTorch.** Registry measurement: `nvidia/cuda:12.4.1-devel-ubuntu22.04` is 4,112 MB compressed against 1,466 MB for `-runtime`, and the devel-only toolchain layer alone is 2,646 MB. A pip-installed PyTorch carries its own CUDA libraries, so it needs the driver on the host, not a CUDA base image at all. This is background for GPU builds; it is not one of the variants measured below.
@@ -114,7 +114,7 @@ The distilbert SST-2 repository is **1,340 MB** in total: `model.safetensors` 26
 
 The repository has no root `tokenizer.json`, only `vocab.txt`, so a current `transformers` build may not build a fast tokenizer from it. `scripts/fetch_weights.py` takes the repository's own `onnx/tokenizer.json` (711 KB, the same tokenizer for the same vocabulary) and saves it under the name `transformers` expects. It also pins the revision and verifies the sha256 of `model.safetensors` (7c391983…). Verification happens in that script, at fetch time; the build does not re-check the hash, so a build from a pre-populated `weights/` directory trusts whatever is there.
 
-The three variants run identical application code; only the source of the weights changes. Measured: **PENDING** (section 7).
+The three variants run identical application code; only the source of the weights changes. Measured: baked **627.1 MiB** packed (**1,695.6 MiB** on disk) with a **4.488 s** cold start; mounted **391.6 MiB** (**1,436.4 MiB** on disk) with **3.268 s**; fetched at startup **391.6 MiB** (**1,439.9 MiB** on disk) with **5.668 s**. The two smaller images differ from the baked one by 235.5 MiB packed, which is the weight files, and the startup fetch added 2.4 s to every cold start in this run.
 
 ---
 
@@ -125,26 +125,56 @@ Host: GitHub Actions `ubuntu-latest`, Docker 29.4.2, 4 vCPU Xeon 6975P-C, 15.3 G
 Sizes: "store" is `docker image inspect .Size`, "tar" is the uncompressed `docker save` archive, "rootfs" is `du -sb /` inside the container.
 
 <!-- TABLE0 -->
+| Variant | store-reported (MiB) | docker save tar (MiB) | rootfs, du (MiB) |
+| --- | ---: | ---: | ---: |
+| `naive` | 6796.2 | 6796.3 | 10342.8 |
+| `opt-baked` | 627.1 | 627.2 | 1695.6 |
+| `opt-mount` | 391.6 | 391.6 | 1436.4 |
+| `opt-lazy` | 391.6 | 391.6 | 1439.9 |
+| `naive-gpu` | 3508.0 | 3508.0 | 6466.5 |
 <!-- /TABLE0 -->
 
 Cold start and build:
 
 <!-- TABLE1 -->
+| Variant | Build, empty cache (s) | Cold start median (s) | min / max (s) | IQR (s) | Warm predict median (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `naive` | 317.1 | 2.878 | 2.846 / 4.713 | 2.847–2.903 | 13.9 |
+| `opt-baked` | 112.2 | 4.488 | 4.434 / 6.669 | 4.468–4.506 | 23.2 |
+| `opt-mount` | 98.8 | 3.268 | 3.256 / 5.558 | 3.257–3.320 | 18.3 |
+| `opt-lazy` | 102.3 | 5.668 | 5.565 / 7.697 | 5.612–5.732 | 21.4 |
+| `naive-gpu` | 91.5 | not measured (not run) | not measured | not measured | not measured |
 <!-- /TABLE1 -->
 
 Cold-start breakdown, median across the ten trials, seconds:
 
 <!-- TABLE2 -->
+| Variant | Container start (s) | Imports (s) | Model load (s) | First inference (s) | Unaccounted (s) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `naive` | 0.07 | 1.64 | 1.00 | 0.05 | 0.10 |
+| `opt-baked` | 0.37 | 2.47 | 1.37 | 0.07 | 0.17 |
+| `opt-mount` | 0.27 | 1.76 | 1.04 | 0.04 | 0.13 |
+| `opt-lazy` | 0.30 | 2.00 | 3.14 | 0.05 | 0.15 |
 <!-- /TABLE2 -->
 
-**How to read the breakdown.** "Container start" is entrypoint start, measured from inside the container. "Imports" is `torch`, `transformers`, `fastapi`. "Model load" is the tokenizer and weights. "First inference" is the first forward pass. The four add up to less than the externally measured cold start, by roughly 0.15–0.2 s, because the harness polls every 50 ms and because uvicorn has to bind and serve before the first request can be answered; that gap is reported rather than hidden.
+**How to read the breakdown.** "Container start" is entrypoint start, measured from inside the container. "Imports" is `torch`, `transformers`, `fastapi`. "Model load" is the tokenizer and weights. "First inference" is the first forward pass. "Unaccounted" is the difference between these marks and the externally measured cold start: the harness polls every 50 ms and uvicorn has to bind and serve before the first request is answered, so a few hundredths to two tenths of a second are not attributed to a stage.
 
-**What the numbers say, and what they do not.**
+**The same workflow was run twice, and the cold-start ranking changed between runs.** Median cold start, seconds:
 
-- Image size and build time fall sharply between the naive and optimized images. Most of that is attributable: the naive image's layer list (in `results/naive.json`) shows the CUDA wheel layers and the pip cache layers, and the optimized image has neither.
-- Cold start moves much less than size does. The optimized image starts faster, but the difference is small next to the run-to-run spread, and the report does not claim it as a reliable win. The stage breakdown suggests why: the naive image's framework import and model load are in the same range as the optimized image's, so what dominates a cold start here is importing the framework and loading 268 MB of weights, not the CUDA libraries sitting unused beside them. That explanation is a hypothesis consistent with the measurements, not something this experiment isolates.
-- The decision that clearly moves cold start is the weight strategy: a startup download adds seconds to every cold start, and baking versus mounting is a smaller, size-versus-latency trade. The measured sizes and timings are in the table; treat differences under half a second as noise.
-- The `opt-lazy` download came from one datacenter runner's network, which was not measured. Its figure is one observation of a fast network, not a floor and not a worst case.
+| Variant | First run | Second run (the table above) |
+| --- | ---: | ---: |
+| `naive` | 4.819 | 2.878 |
+| `opt-baked` | 4.256 | 4.488 |
+| `opt-mount` | 3.965 | 3.268 |
+| `opt-lazy` | 7.196 | 5.668 |
+
+Within a run the spread is tight (the interquartile range of ten trials is a few hundredths of a second), but between runs the same image moves by up to 1.9 s, and the naive and optimized images swap places. The runners are separate machines, so this is machine and network variance, not a property of the images. Two consequences, and the report holds to both: no cold-start win is claimed for the optimizations, and only differences that survive both runs are treated as real.
+
+**What does survive both runs** is the weight strategy. Fetching weights at startup cost about 3.2 s more than a mount in the first run and about 2.4 s in the second, every time, in the model-load stage: that is a download that a baked or mounted image never pays. Baking versus mounting is the smaller trade: 235.5 MiB of packed image (about 259 MiB on disk) for a cold-start difference that sits inside the run-to-run noise.
+
+**Where the size actually goes.** The naive image's layer list in `results/naive.json` shows the shape of the problem: one 9.44 GB layer from `RUN pip install torch transformers fastapi uvicorn`, which holds the resolved CUDA wheels and pip's download cache together, plus a 269 MB weights layer, on a 410.9 MB base. The optimized image has no CUDA wheels, no pip cache, and its largest layer is the 269 MB weights. The attribution is therefore direct rather than inferred, though the wheel cache and the CUDA wheels are inside the same layer and are not separated from each other.
+
+**What is not established.** The report does not claim that the CUDA libraries are why the naive image is slower or faster at startup: this experiment never isolates that, and the two runs disagree anyway.
 
 ---
 
