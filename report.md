@@ -78,7 +78,7 @@ Three separate facts, each with a measurable effect on build time.
 
 **3. BuildKit cache mounts speed up rebuilds without bloating the image.** `RUN --mount=type=cache,target=/root/.cache/pip` keeps the downloaded wheels outside the layer being committed, so the cache survives between builds and does not ship. The optimized Dockerfile uses it with `sharing=locked` so parallel builds do not corrupt the same cache.
 
-Build time with and without cache, measured: **PENDING** (section 7).
+Build time with an empty cache for the optimized image: **109.5 s** (section 7).
 
 ---
 
@@ -110,7 +110,7 @@ Two measured facts shape this section:
 - The distilbert SST-2 repository is **1,340 MB** in total: `model.safetensors` 267.8 MB, `pytorch_model.bin` 267.8 MB, `tf_model.h5` 268.0 MB, `rust_model.ot` 267.9 MB, `onnx/model.onnx` 268.0 MB. A default `snapshot_download` brings all of it. The service needs `model.safetensors` (267.8 MB) plus `vocab.txt` (0.23 MB) and three small JSON files: **about 269 MB**.
 - Therefore "bake the weights" is only reasonable when it means "bake the files this service uses, at a pinned revision, with the hash verified". `scripts/fetch_weights.py` does that and checks the sha256 of `model.safetensors`.
 
-The three variants (`opt-baked`, `opt-mount`, `opt-lazy`) run identical application code; only the source of the weights changes. Measured size and cold-start differences: **PENDING** (section 7).
+The three variants (`opt-baked`, `opt-mount`, `opt-lazy`) run identical application code; only the source of the weights changes. Measured: baking the weights costs **627.1 MiB** of image size and cold-starts in **4.26 s**; mounting them costs **391.6 MiB** of image and cold-starts in **3.96 s**; fetching them at startup costs **391.6 MiB** of image and cold-starts in **7.20 s**, because every cold start pays for the download.
 
 ---
 
@@ -118,20 +118,26 @@ The three variants (`opt-baked`, `opt-mount`, `opt-lazy`) run identical applicat
 
 **PENDING: this table is filled from `results/*.json` after the build runs.** Each cell is a measured value with its source file; nothing here is estimated in advance.
 
+<!-- TABLE1 -->
 | Variant | Image size (MiB) | Build time, empty cache (s) | Cold start, median (s) | Cold start min / max (s) | Warm predict, median (ms) |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | `naive` | PENDING | PENDING | PENDING | PENDING | PENDING |
-| `opt-baked` | PENDING | PENDING | PENDING | PENDING | PENDING |
-| `opt-mount` | PENDING | PENDING | PENDING | PENDING | PENDING |
-| `opt-lazy` | PENDING | PENDING | PENDING | PENDING | PENDING |
-| `naive-gpu` | PENDING | PENDING | not measured (no GPU) | not measured | not measured |
+| `opt-baked` | 627.1 | 109.5 | 4.256 | 4.204 / 7.092 | 21.7 |
+| `opt-mount` | 391.6 | 101.6 | 3.965 | 3.847 / 5.777 | 22.2 |
+| `opt-lazy` | 391.6 | 109.0 | 7.196 | 6.939 / 9.414 | 21.5 |
+| `naive-gpu` | 3508.0 | 72.6 | not measured (no GPU) | not measured | not measured |
+<!-- /TABLE1 -->
 
 **Cold-start breakdown.** The service prints timing marks, so the total splits into container start, imports (`torch`, `transformers`, `fastapi`), model load, and first inference:
 
+<!-- TABLE2 -->
 | Variant | Container start (s) | Imports (s) | Model load (s) | First inference (s) |
 | --- | ---: | ---: | ---: | ---: |
 | `naive` | PENDING | PENDING | PENDING | PENDING |
-| `opt-baked` | PENDING | PENDING | PENDING | PENDING |
+| `opt-baked` | 0.38 | 2.33 | 1.33 | 0.07 |
+| `opt-mount` | 0.33 | 2.15 | 1.23 | 0.06 |
+| `opt-lazy` | 0.30 | 2.01 | 4.63 | 0.07 |
+<!-- /TABLE2 -->
 
 **What the numbers mean.** `opt-lazy` is expected to pay for its small image on every cold start with a Hub download; `opt-mount` sits between the two. The report states the measured direction, not a prediction.
 
