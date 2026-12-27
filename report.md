@@ -132,7 +132,7 @@ Host: GitHub Actions `ubuntu-latest`, Docker 29.4.2, 4 vCPU, 15.3 to 15.6 GiB RA
 
 Each result file records its own host facts in `results/<variant>.json`. The page cache was dropped before every trial on every runner (the harness records the outcome, and no result carries a "drop unavailable" note).
 
-Sizes: "store" is `docker image inspect .Size`, "tar" is the `docker save` archive (same order of magnitude because this store keeps layers compressed), "rootfs" is `du -sb /` inside the container and is the only disk-size figure.
+Sizes: "store" is `docker image inspect .Size`, "tar" is the `docker save` archive (same order of magnitude because this store keeps layers compressed), "rootfs" is `du -sb /` measured inside the running container, which is the image plus the container's writable layer and anything mounted into it, so for the mounted variant it is not image-only; it is the closest available measure of what the image costs on disk, not a pure image figure.
 
 <!-- TABLE0 -->
 | Variant | store-reported (MiB) | docker save tar (MiB) | rootfs, du (MiB) |
@@ -178,9 +178,9 @@ Cold-start breakdown, median across the ten trials, seconds:
 | `opt-mount` | 3.965 | 3.268 |
 | `opt-lazy` | 7.196 | 5.668 |
 
-Within a run the spread is tight (the interquartile range of ten trials is a few hundredths of a second), but between runs the same image moves by up to 1.9 s, and the naive and optimized images swap places. The runners are separate machines, so this is machine and network variance, not a property of the images. Two consequences, and the report holds to both: no cold-start win is claimed for the optimizations, and only differences that survive both runs are treated as real.
+Within a run the spread is tight: the interquartile range of ten trials is a few hundredths of a second. Between runs the figures move much more, and the naive and optimized images swap places. Because the optimized build also changed between the runs, the two runs are not a controlled comparison of that difference; run one is reported as context, and the honest reading is that cold-start differences of this size are not established either way. The runners are separate machines with different CPUs, which is one plausible source. Two consequences, and the report holds to both: no cold-start win is claimed for the optimizations, and only differences that survive both runs are treated as real.
 
-**What does survive both runs** is the weight strategy. Fetching weights at startup cost about 3.2 s more than a mount in the first run and about 2.4 s in the second, every time, in the model-load stage: that is a download that a baked or mounted image never pays. Baking versus mounting is the smaller trade: 235.5 MiB of packed image (about 259 MiB on disk). Mounting was faster in both runs, by 0.29 s and 1.22 s, so the direction held; the size of the gap did not, which is why it is reported as a direction rather than a number.
+**What does survive both runs** is the weight strategy. Fetching weights at startup cost about 3.2 s more than a mount in the first run and about 2.4 s in the second, every time, in the model-load stage: that is a download that a baked or mounted image never pays. Baking versus mounting is the smaller trade: 235.5 MiB of packed image (about 259 MiB on disk). Within run two, mounting was 1.22 s faster than baking. Run one showed 0.29 s the same way, but it used a different optimized build, so it is context rather than confirmation; the direction is reported, the size of the gap is not.
 
 **Where the size actually goes.** The naive image's layer list in `results/naive.json` shows the shape of the problem: one 9.44 GB layer from `RUN pip install torch transformers fastapi uvicorn`, which holds the resolved CUDA wheels and pip's download cache together, plus a 269 MB weights layer, on a base whose layers total about 1.2 GB unpacked (410.9 MB compressed in the registry, which is the figure quoted in section 3). The optimized image has no CUDA wheels and no pip cache; its largest layer is the copied virtualenv at 1.37 GB, with the 269 MB weights behind it and an 88 MB Debian base layer below. The attribution is therefore direct rather than inferred, though the wheel cache and the CUDA wheels are inside the same layer and are not separated from each other.
 
@@ -217,7 +217,7 @@ python scripts/measure.py --variant naive         # then opt-baked, opt-mount, o
 
 Every run writes `results/<variant>.json` with the raw trials. The GitHub Actions workflow runs all five variants and commits their results, so the numbers can be regenerated from a clean machine without a local Docker install.
 
-Pinned inputs: `python:3.11-slim@sha256:0601b079…`, `torch==2.16.0+cpu`, `transformers==5.27.1`, `fastapi==0.168.5`, `uvicorn==0.58.0`, model revision `714eb0fa…`, `model.safetensors` sha256 `7c391983…`. The three Python packages are pinned as direct dependencies; transitive dependencies are not locked, so a rebuild months from now may resolve different versions of those.
+Pinned inputs: `python:3.11-slim@sha256:0601b079…`, `torch==2.16.0+cpu`, `transformers==5.27.1`, `fastapi==0.168.5`, `uvicorn==0.58.0`, model revision `714eb0fa…`, `model.safetensors` sha256 `7c391983…`. The three Python packages are pinned as direct dependencies, and the base image and model revision are pinned by digest and commit. Transitive dependencies are **not** locked, so a rebuild months from now can resolve different versions of them. That is the one gap against a strict reproducible-build requirement, and it is closable in one step: `pip freeze > requirements.lock.txt` inside the built image, then install from that file with `--require-hashes`. It is not done here because it needs a completed build, and the report would rather name the gap than paper over it.
 
 ---
 
