@@ -3,20 +3,26 @@
   "dockerfile": "Dockerfile",
   "target": "baked",
   "image": "glynac/opt-baked:measured",
-  "measured_at": "2026-12-27T12:45:23+00:00",
+  "measured_at": "2026-12-27T13:03:24+00:00",
   "host": {
+    "storage_driver": "overlayfs",
+    "driver_status": "[[driver-type io.containerd.snapshotter.v1]]",
     "docker": "29.4.2",
     "nproc": 4,
-    "cpu_model": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+    "cpu_model": "AMD EPYC 7763 64-Core Processor",
     "mem_total_gib": 15.6,
     "kernel": "7.0.0-1024-azure"
   },
   "trials_planned": 10,
   "notes": [],
   "disk_free_gib_before": 85.6,
-  "build_seconds": 109.5,
-  "image_size_bytes": 657598783,
+  "build_seconds": 112.2,
+  "image_size_bytes": 657599160,
   "image_size_mib": 627.1,
+  "image_save_bytes": 657619456,
+  "image_save_mib": 627.2,
+  "rootfs_bytes": 1778012178,
+  "rootfs_mib": 1695.6,
   "layers": [
     {
       "size": "269MB",
@@ -39,12 +45,12 @@
       "created_by": "USER 10001"
     },
     {
-      "size": "81.9kB",
-      "created_by": "RUN /bin/sh -c useradd --uid 10001 --create-home --shell /usr/sbin/nologin appuser  && chown -R 10001:10001 /app # buildkit"
+      "size": "16.4kB",
+      "created_by": "COPY --chown=10001:10001 app/app.py app/entrypoint.sh /app/ # buildkit"
     },
     {
-      "size": "16.4kB",
-      "created_by": "COPY app/app.py app/entrypoint.sh /app/ # buildkit"
+      "size": "81.9kB",
+      "created_by": "RUN /bin/sh -c useradd --uid 10001 --create-home --shell /usr/sbin/nologin appuser  && mkdir -p /models /tmp/hf  && chown 10001:10001 /models /tmp/hf # buildkit"
     },
     {
       "size": "1.37GB",
@@ -56,7 +62,7 @@
     },
     {
       "size": "0B",
-      "created_by": "ENV PATH=/opt/venv/bin:/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 TORCH_NUM_THREADS=2 MODEL_DIR=/models"
+      "created_by": "ENV PATH=/opt/venv/bin:/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 TORCH_NUM_THREADS=2 MODEL_DIR=/models HF"
     },
     {
       "size": "0B",
@@ -104,257 +110,261 @@
     {
       "trial": 1,
       "caches_dropped": true,
-      "cold_start_s": 7.092,
+      "cold_start_s": 6.669,
       "response": {
         "label": "POSITIVE",
         "score": 0.9999,
-        "infer_ms": 189.0
+        "infer_ms": 279.8
       },
       "marks_s": {
-        "import_start": 0.481,
-        "import_done": 4.18,
-        "model_load_start": 4.215,
-        "model_load_done": 5.952,
-        "first_inference_done": 6.196
+        "import_start": 0.446,
+        "import_done": 4.098,
+        "model_load_start": 4.134,
+        "model_load_done": 5.853,
+        "first_inference_done": 6.178
       },
-      "startup_overhead_s": 0.896,
+      "startup_overhead_s": 0.491,
       "warm_predict_ms": [
-        21.2,
-        22.2,
-        22.1,
-        22.7,
-        21.8
+        24.2,
+        23.2,
+        23.1,
+        23.3,
+        22.9
       ]
     },
     {
       "trial": 2,
       "caches_dropped": true,
-      "cold_start_s": 4.209,
+      "cold_start_s": 4.488,
       "response": {
         "label": "POSITIVE",
         "score": 0.9999,
-        "infer_ms": 23.1
+        "infer_ms": 35.6
       },
       "marks_s": {
-        "import_start": 0.368,
-        "import_done": 2.664,
-        "model_load_start": 2.687,
-        "model_load_done": 4.007,
-        "first_inference_done": 4.06
+        "import_start": 0.382,
+        "import_done": 2.832,
+        "model_load_start": 2.858,
+        "model_load_done": 4.23,
+        "first_inference_done": 4.314
       },
-      "startup_overhead_s": 0.149,
+      "startup_overhead_s": 0.174,
       "warm_predict_ms": [
-        21.7,
-        21.2,
-        21.0,
-        21.0,
-        20.9
+        24.3,
+        23.1,
+        23.5,
+        23.5,
+        23.4
       ]
     },
     {
       "trial": 3,
       "caches_dropped": true,
-      "cold_start_s": 4.204,
+      "cold_start_s": 4.478,
       "response": {
         "label": "POSITIVE",
         "score": 0.9999,
-        "infer_ms": 25.6
+        "infer_ms": 34.6
       },
       "marks_s": {
-        "import_start": 0.374,
-        "import_done": 2.638,
-        "model_load_start": 2.662,
-        "model_load_done": 3.99,
-        "first_inference_done": 4.061
+        "import_start": 0.371,
+        "import_done": 2.821,
+        "model_load_start": 2.847,
+        "model_load_done": 4.215,
+        "first_inference_done": 4.31
       },
-      "startup_overhead_s": 0.143,
+      "startup_overhead_s": 0.168,
       "warm_predict_ms": [
-        21.3,
+        24.2,
+        23.0,
+        23.0,
         22.5,
-        23.2,
-        22.4,
-        20.9
+        22.5
       ]
     },
     {
       "trial": 4,
       "caches_dropped": true,
-      "cold_start_s": 4.31,
+      "cold_start_s": 4.434,
       "response": {
         "label": "POSITIVE",
         "score": 0.9999,
-        "infer_ms": 26.6
+        "infer_ms": 36.4
       },
       "marks_s": {
-        "import_start": 0.379,
-        "import_done": 2.718,
-        "model_load_start": 2.742,
-        "model_load_done": 4.078,
-        "first_inference_done": 4.161
+        "import_start": 0.367,
+        "import_done": 2.828,
+        "model_load_start": 2.854,
+        "model_load_done": 4.208,
+        "first_inference_done": 4.261
       },
-      "startup_overhead_s": 0.149,
+      "startup_overhead_s": 0.173,
       "warm_predict_ms": [
-        24.3,
-        24.6,
+        24.5,
+        23.5,
         23.6,
-        21.6,
-        22.2
+        22.9,
+        23.1
       ]
     },
     {
       "trial": 5,
       "caches_dropped": true,
-      "cold_start_s": 4.378,
+      "cold_start_s": 4.544,
       "response": {
         "label": "POSITIVE",
         "score": 0.9999,
-        "infer_ms": 32.5
+        "infer_ms": 34.3
       },
       "marks_s": {
-        "import_start": 0.39,
-        "import_done": 2.756,
-        "model_load_start": 2.781,
-        "model_load_done": 4.148,
-        "first_inference_done": 4.224
+        "import_start": 0.374,
+        "import_done": 2.908,
+        "model_load_start": 2.934,
+        "model_load_done": 4.292,
+        "first_inference_done": 4.366
       },
-      "startup_overhead_s": 0.154,
+      "startup_overhead_s": 0.178,
       "warm_predict_ms": [
-        22.3,
-        21.5,
-        21.7,
-        21.8,
-        22.6
+        23.6,
+        22.9,
+        23.0,
+        22.9,
+        22.8
       ]
     },
     {
       "trial": 6,
       "caches_dropped": true,
-      "cold_start_s": 4.262,
+      "cold_start_s": 4.481,
       "response": {
         "label": "POSITIVE",
         "score": 0.9999,
-        "infer_ms": 23.1
+        "infer_ms": 35.6
       },
       "marks_s": {
-        "import_start": 0.396,
-        "import_done": 2.718,
-        "model_load_start": 2.741,
-        "model_load_done": 4.04,
-        "first_inference_done": 4.111
+        "import_start": 0.373,
+        "import_done": 2.83,
+        "model_load_start": 2.855,
+        "model_load_done": 4.216,
+        "first_inference_done": 4.31
       },
-      "startup_overhead_s": 0.151,
+      "startup_overhead_s": 0.171,
       "warm_predict_ms": [
-        21.5,
-        21.8,
-        21.6,
-        20.7,
-        21.1
+        24.0,
+        24.3,
+        23.6,
+        23.1,
+        23.4
       ]
     },
     {
       "trial": 7,
       "caches_dropped": true,
-      "cold_start_s": 4.211,
+      "cold_start_s": 4.493,
       "response": {
         "label": "POSITIVE",
         "score": 0.9999,
-        "infer_ms": 25.4
+        "infer_ms": 36.3
       },
       "marks_s": {
-        "import_start": 0.374,
-        "import_done": 2.646,
-        "model_load_start": 2.67,
-        "model_load_done": 3.974,
-        "first_inference_done": 4.058
+        "import_start": 0.378,
+        "import_done": 2.849,
+        "model_load_start": 2.875,
+        "model_load_done": 4.241,
+        "first_inference_done": 4.314
       },
-      "startup_overhead_s": 0.153,
+      "startup_overhead_s": 0.179,
       "warm_predict_ms": [
+        23.7,
+        23.7,
         22.9,
-        20.9,
-        20.7,
-        21.6,
-        22.9
+        23.6,
+        22.5
       ]
     },
     {
       "trial": 8,
       "caches_dropped": true,
-      "cold_start_s": 4.205,
+      "cold_start_s": 4.487,
       "response": {
         "label": "POSITIVE",
         "score": 0.9999,
-        "infer_ms": 23.8
+        "infer_ms": 35.1
       },
       "marks_s": {
-        "import_start": 0.38,
-        "import_done": 2.689,
-        "model_load_start": 2.712,
-        "model_load_done": 4.014,
-        "first_inference_done": 4.053
+        "import_start": 0.371,
+        "import_done": 2.842,
+        "model_load_start": 2.868,
+        "model_load_done": 4.254,
+        "first_inference_done": 4.316
       },
-      "startup_overhead_s": 0.152,
+      "startup_overhead_s": 0.171,
       "warm_predict_ms": [
-        23.7,
-        20.3,
-        20.5,
-        20.1,
-        21.8
+        24.3,
+        23.5,
+        22.9,
+        22.9,
+        23.0
       ]
     },
     {
       "trial": 9,
       "caches_dropped": true,
-      "cold_start_s": 4.251,
+      "cold_start_s": 4.44,
       "response": {
         "label": "POSITIVE",
         "score": 0.9999,
-        "infer_ms": 25.5
+        "infer_ms": 35.5
       },
       "marks_s": {
-        "import_start": 0.378,
-        "import_done": 2.705,
-        "model_load_start": 2.729,
-        "model_load_done": 4.067,
-        "first_inference_done": 4.107
+        "import_start": 0.371,
+        "import_done": 2.819,
+        "model_load_start": 2.845,
+        "model_load_done": 4.207,
+        "first_inference_done": 4.266
       },
-      "startup_overhead_s": 0.144,
+      "startup_overhead_s": 0.174,
       "warm_predict_ms": [
-        20.9,
-        21.2,
-        22.0,
-        23.4,
-        22.4
+        24.3,
+        24.0,
+        23.6,
+        23.0,
+        23.2
       ]
     },
     {
       "trial": 10,
       "caches_dropped": true,
-      "cold_start_s": 4.317,
+      "cold_start_s": 4.488,
       "response": {
         "label": "POSITIVE",
         "score": 0.9999,
-        "infer_ms": 27.3
+        "infer_ms": 36.0
       },
       "marks_s": {
-        "import_start": 0.389,
-        "import_done": 2.734,
-        "model_load_start": 2.759,
-        "model_load_done": 4.087,
-        "first_inference_done": 4.166
+        "import_start": 0.37,
+        "import_done": 2.869,
+        "model_load_start": 2.894,
+        "model_load_done": 4.265,
+        "first_inference_done": 4.312
       },
-      "startup_overhead_s": 0.151,
+      "startup_overhead_s": 0.176,
       "warm_predict_ms": [
-        22.9,
-        21.7,
-        21.5,
-        20.7,
-        21.1
+        24.4,
+        23.1,
+        23.4,
+        23.1,
+        23.0
       ]
     }
   ],
-  "cold_start_median_s": 4.256,
-  "cold_start_min_s": 4.204,
-  "cold_start_max_s": 7.092,
-  "warm_predict_median_ms": 21.7,
+  "cold_start_median_s": 4.488,
+  "cold_start_iqr_s": [
+    4.468,
+    4.506
+  ],
+  "cold_start_min_s": 4.434,
+  "cold_start_max_s": 6.669,
+  "warm_predict_median_ms": 23.25,
   "warm_predict_runs": 50
 }
