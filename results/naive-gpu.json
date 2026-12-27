@@ -3,22 +3,28 @@
   "dockerfile": "Dockerfile.naive-gpu",
   "target": null,
   "image": "glynac/naive-gpu:measured",
-  "measured_at": "2026-12-27T12:45:35+00:00",
+  "measured_at": "2026-12-27T13:03:19+00:00",
   "host": {
+    "storage_driver": "overlayfs",
+    "driver_status": "[[driver-type io.containerd.snapshotter.v1]]",
     "docker": "29.4.2",
     "nproc": 4,
-    "cpu_model": "Intel(R) Xeon(R) 6975P-C",
-    "mem_total_gib": 15.3,
-    "kernel": "7.0.0-1021-aws"
+    "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+    "mem_total_gib": 15.6,
+    "kernel": "7.0.0-1024-azure"
   },
   "trials_planned": 0,
   "notes": [
     "built and measured for size only; this host has no GPU, so the image was not run"
   ],
-  "disk_free_gib_before": 89.0,
-  "build_seconds": 72.6,
-  "image_size_bytes": 3678379642,
+  "disk_free_gib_before": 85.6,
+  "build_seconds": 91.5,
+  "image_size_bytes": 3678386285,
   "image_size_mib": 3508.0,
+  "image_save_bytes": 3678405120,
+  "image_save_mib": 3508.0,
+  "rootfs_bytes": 6780662717,
+  "rootfs_mib": 6466.5,
   "layers": [
     {
       "size": "0B",
@@ -133,5 +139,5 @@
       "created_by": "/bin/sh -c #(nop)  ARG RELEASE"
     }
   ],
-  "disk_free_gib_after_build": 78.5
+  "disk_free_gib_after_build": 75.1
 }
