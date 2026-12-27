@@ -9,7 +9,7 @@ Task: Glynac AI DevOps internship, "Container image optimization for AI workload
 ## 1. Summary
 
 - **Measured before/after.** On disk (`du` inside the container) the naive image is **10,342.8 MiB (10.1 GiB)** and the optimized image is **1,695.6 MiB**: 84% less. As packed content, which is what `docker image inspect` reports on this store and what a pull transfers, it is **6,796.2 MiB against 627.1 MiB**, 91% less. Build time falls from **317.1 s to 112.2 s**. Cold start does **not** reliably improve: **2.878 s** for the naive image against **4.488 s** for the optimized one in this run, and **4.819 s** against **4.256 s** in an earlier run of the same workflow. The ranking flips between runs, so this report claims no cold-start win from the optimizations and says why in section 7.
-- The naive image carries **2.64 GB of CUDA wheels** that a CPU service never loads, because `pip install torch` on Linux resolves the CUDA build (PyTorch's install selector, https://pytorch.org/get-started/locally/). Measured from the wheel files on PyPI for cp311/linux-x86_64: torch 547.1 MB, plus nvidia-cublas 404.9 MB, nvidia-cudnn-cu13 516.8 MB, nvidia-nccl-cu13 305.1 MB, nvidia-cusolver 227.9 MB, nvidia-nvshmem-cu13 182.1 MB, nvidia-cusparselt-cu13 170.1 MB and triton 285.8 MB. Installing from the CPU index instead removes all of them.
+- The naive image carries CUDA and Triton packages a CPU service never loads. torch 2.16.0 on Linux declares `cuda-toolkit[cudart,cufft,cufile,cupti,cusparse,nvjitlink,nvrtc,nvtx]==13.2.2`, `cuda-bindings`, six `nvidia-*` packages and `triton` as install requirements (PyPI metadata). The wheel files I sized come to **2.09 GB beside the 547.1 MB torch wheel**: nvidia-cublas 404.9 MB, nvidia-cudnn-cu13 516.8 MB, nvidia-nccl-cu13 305.1 MB, nvidia-cusolver 227.9 MB, nvidia-nvshmem-cu13 182.1 MB, nvidia-cusparselt-cu13 170.1 MB, triton 285.8 MB. The cuda-toolkit component wheels (cufft, cupti, nvrtc, cusparse and others) add more on top; I did not size each of them, so the total is a lower bound. The CPU index avoids all of them, and keeps torch itself.
 - The naive image also keeps pip's download cache inside the image, because nothing tells pip to discard it. That is a second, separate cost that has nothing to do with CUDA.
 - **CUDA base images are where GPU images usually lose the most, and none of it is needed for pip-installed PyTorch.** Registry measurement: `nvidia/cuda:12.4.1-devel-ubuntu22.04` is 4,112 MB compressed against 1,466 MB for `-runtime`, and the devel-only toolchain layer alone is 2,646 MB. A pip-installed PyTorch carries its own CUDA libraries, so it needs the driver on the host, not a CUDA base image at all. This is background for GPU builds; it is not one of the variants measured below.
 - Weights are the third cost. The distilbert SST-2 repository is 1,340 MB across five framework copies; the service needs 269 MB of it. Baking the whole snapshot would add about 1 GB the image can never use.
@@ -34,7 +34,7 @@ Task: Glynac AI DevOps internship, "Container image optimization for AI workload
 
 **Fairness.** Same model revision and weight files, same thread limits (`OMP_NUM_THREADS=2`, `TORCH_NUM_THREADS=2`), same container limits (`--cpus 2 --memory 4g`), same request payload. Download time is never counted as inference time.
 
-**What is not controlled, and matters.** The four runnable variants each ran in their own job on their own runner, in parallel. The runners are the same specification, and each result file records the host it ran on, but they are separate machines, so a 0.3 s difference between two variants is inside the noise. Every variant records whether the page cache was dropped before each trial, and the raw trials are in `results/<variant>.json` so the spread can be checked rather than trusted.
+**What is not controlled, and matters.** The four runnable variants each ran in their own job on their own runner, in parallel. The runners have the same vCPU count and memory, but not the same CPU model: the five jobs landed on three different Intel and AMD parts, which the table in section 7 shows. They are also separate machines. Timing differences between variants therefore include hardware differences, and a 0.3 s difference is not attributable to the image. Every variant records whether the page cache was dropped before each trial, and the raw trials are in `results/<variant>.json` so the spread can be checked rather than trusted.
 
 ---
 
@@ -120,7 +120,17 @@ The three variants run identical application code; only the source of the weight
 
 ## 7. Measurements
 
-Host: GitHub Actions `ubuntu-latest`, Docker 29.4.2, 4 vCPU Xeon 6975P-C, 15.3 GiB RAM, no GPU. Each variant records its own host facts in `results/<variant>.json`. The page cache was dropped before every trial on every runner (the harness records the outcome, and no result carries a "drop unavailable" note).
+Host: GitHub Actions `ubuntu-latest`, Docker 29.4.2, 4 vCPU, 15.3 to 15.6 GiB RAM, no GPU. **The CPU models differed between jobs**, so timing differences between variants include hardware differences:
+
+| Variant | CPU model, run two |
+| --- | --- |
+| `naive` | Intel Xeon 6975P-C |
+| `opt-baked` | AMD EPYC 7763 |
+| `opt-mount` | Intel Xeon 6973P-C |
+| `opt-lazy` | AMD EPYC 9V74 |
+| `naive-gpu` | AMD EPYC 9V74 |
+
+Each result file records its own host facts in `results/<variant>.json`. The page cache was dropped before every trial on every runner (the harness records the outcome, and no result carries a "drop unavailable" note).
 
 Sizes: "store" is `docker image inspect .Size`, "tar" is the `docker save` archive (same order of magnitude because this store keeps layers compressed), "rootfs" is `du -sb /` inside the container and is the only disk-size figure.
 
@@ -159,7 +169,7 @@ Cold-start breakdown, median across the ten trials, seconds:
 
 **How to read the breakdown.** "Container start" is entrypoint start, measured from inside the container. "Imports" is `torch`, `transformers`, `fastapi`. "Model load" is the tokenizer and weights. "First inference" is the first forward pass. "Unaccounted" is the difference between these marks and the externally measured cold start: the harness polls every 50 ms and uvicorn has to bind and serve before the first request is answered, so a few hundredths to two tenths of a second are not attributed to a stage.
 
-**The same workflow was run twice, and the cold-start ranking changed between runs.** Run one is https://github.com/osama-shaheen7/container-image-optimization/actions/runs/52110485824 and run two is https://github.com/osama-shaheen7/container-image-optimization/actions/runs/52112589908. The result files in `results/` are from run two; run one's files are in the repository's git history at the commits those jobs made. Median cold start, seconds:
+**The workflow was run twice, and the cold-start ranking changed between runs.** The optimized Dockerfile and the harness were revised between the runs (layer order, build targets, `HF_HOME`, directory ownership, and the size measurement itself); `Dockerfile.naive` was not changed. The two runs are therefore exact repeats for the naive image and close repeats, not exact ones, for the optimized variants. Run one is https://github.com/osama-shaheen7/container-image-optimization/actions/runs/52110485824 and run two is https://github.com/osama-shaheen7/container-image-optimization/actions/runs/52112589908. The result files in `results/` are from run two; run one's files are in the repository's git history at the commits those jobs made. Median cold start, seconds:
 
 | Variant | First run | Second run (the table above) |
 | --- | ---: | ---: |
@@ -172,7 +182,7 @@ Within a run the spread is tight (the interquartile range of ten trials is a few
 
 **What does survive both runs** is the weight strategy. Fetching weights at startup cost about 3.2 s more than a mount in the first run and about 2.4 s in the second, every time, in the model-load stage: that is a download that a baked or mounted image never pays. Baking versus mounting is the smaller trade: 235.5 MiB of packed image (about 259 MiB on disk). Mounting was faster in both runs, by 0.29 s and 1.22 s, so the direction held; the size of the gap did not, which is why it is reported as a direction rather than a number.
 
-**Where the size actually goes.** The naive image's layer list in `results/naive.json` shows the shape of the problem: one 9.44 GB layer from `RUN pip install torch transformers fastapi uvicorn`, which holds the resolved CUDA wheels and pip's download cache together, plus a 269 MB weights layer, on a base whose layers total about 1.1 GB unpacked (410.9 MB compressed in the registry, which is the figure quoted in section 3). The optimized image has no CUDA wheels and no pip cache; its largest layer is the copied virtualenv at 1.37 GB, with the 269 MB weights behind it and an 88 MB Debian base layer below. The attribution is therefore direct rather than inferred, though the wheel cache and the CUDA wheels are inside the same layer and are not separated from each other.
+**Where the size actually goes.** The naive image's layer list in `results/naive.json` shows the shape of the problem: one 9.44 GB layer from `RUN pip install torch transformers fastapi uvicorn`, which holds the resolved CUDA wheels and pip's download cache together, plus a 269 MB weights layer, on a base whose layers total about 1.2 GB unpacked (410.9 MB compressed in the registry, which is the figure quoted in section 3). The optimized image has no CUDA wheels and no pip cache; its largest layer is the copied virtualenv at 1.37 GB, with the 269 MB weights behind it and an 88 MB Debian base layer below. The attribution is therefore direct rather than inferred, though the wheel cache and the CUDA wheels are inside the same layer and are not separated from each other.
 
 **What is not established.** The report does not claim that the CUDA libraries are why the naive image is slower or faster at startup: this experiment never isolates that, and the two runs disagree anyway.
 

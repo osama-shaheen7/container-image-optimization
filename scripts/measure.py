@@ -98,9 +98,9 @@ def build(variant, cfg, tag):
 
 
 def image_size(tag):
-    """Three numbers, because they answer different questions:
-    .Size is whatever the local image store reports (with the containerd store this
-    is packed content), docker save is the uncompressed tar a pull would unpack to,
+    """Three numbers, because they answer different questions: .Size is what the local
+    image store reports (packed content on a containerd store), docker save is the
+    archive a pull transfers (its layers stay compressed here, so it tracks .Size),
     and du inside the container is what actually occupies disk."""
     reported = int(sh(["docker", "image", "inspect", tag, "--format", "{{.Size}}"]).stdout.strip())
     saved = sh("docker save %s | wc -c" % tag).stdout.strip()
