@@ -1,0 +1,360 @@
+{
+  "variant": "naive",
+  "dockerfile": "Dockerfile.naive",
+  "target": null,
+  "image": "glynac/naive:measured",
+  "measured_at": "2026-12-27T12:45:22+00:00",
+  "host": {
+    "docker": "29.4.2",
+    "nproc": 4,
+    "cpu_model": "AMD EPYC 7763 64-Core Processor",
+    "mem_total_gib": 15.6,
+    "kernel": "7.0.0-1024-azure"
+  },
+  "trials_planned": 10,
+  "notes": [],
+  "disk_free_gib_before": 85.6,
+  "build_seconds": 428.9,
+  "image_size_bytes": 7126392429,
+  "image_size_mib": 6796.3,
+  "layers": [
+    {
+      "size": "0B",
+      "created_by": "CMD [\"/bin/sh\" \"/app/entrypoint.sh\"]"
+    },
+    {
+      "size": "0B",
+      "created_by": "EXPOSE [8000/tcp]"
+    },
+    {
+      "size": "0B",
+      "created_by": "ENV MODEL_DIR=/models OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 TORCH_NUM_THREADS=2"
+    },
+    {
+      "size": "269MB",
+      "created_by": "COPY weights/ /models/ # buildkit"
+    },
+    {
+      "size": "9.44GB",
+      "created_by": "RUN /bin/sh -c pip install torch transformers fastapi uvicorn # buildkit"
+    },
+    {
+      "size": "20.5kB",
+      "created_by": "COPY app/ /app/ # buildkit"
+    },
+    {
+      "size": "8.19kB",
+      "created_by": "WORKDIR /app"
+    },
+    {
+      "size": "0B",
+      "created_by": "CMD [\"python3\"]"
+    },
+    {
+      "size": "16.4kB",
+      "created_by": "RUN /bin/sh -c set -eux;  for src in idle3 pip3 pydoc3 python3 python3-config; do   dst=\"$(echo \"$src\" | tr -d 3)\";   [ -s \"/usr/local/bin/$src\" ];   [ ! -e \"/usr/local/bin/$dst\" ];   ln -svT \"$src\" \"/usr/local/bin/$dst\""
+    },
+    {
+      "size": "70.6MB",
+      "created_by": "RUN /bin/sh -c set -eux;   wget -O python.tar.xz \"https://www.python.org/ftp/python/${PYTHON_VERSION%%[a-z]*}/Python-$PYTHON_VERSION.tar.xz\";  echo \"$PYTHON_SHA256 *python.tar.xz\" | sha256sum -c -;  wget -O python.tar.xz"
+    },
+    {
+      "size": "0B",
+      "created_by": "ENV PYTHON_SHA256=9120e0a653868f6e3698d36cdd99e5a58903ec9469e448f21d98f7b16d8fa290"
+    },
+    {
+      "size": "0B",
+      "created_by": "ENV PYTHON_VERSION=3.11.18"
+    },
+    {
+      "size": "0B",
+      "created_by": "ENV GPG_KEY=A035C8C19219BA821ECEA86B64E628F8D684696D"
+    },
+    {
+      "size": "19.9MB",
+      "created_by": "RUN /bin/sh -c set -eux;  apt-get update;  apt-get install -y --no-install-recommends   libbluetooth-dev   tk-dev   uuid-dev  ;  apt-get dist-clean # buildkit"
+    },
+    {
+      "size": "0B",
+      "created_by": "ENV LANG=C.UTF-8"
+    },
+    {
+      "size": "0B",
+      "created_by": "ENV PATH=/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+    },
+    {
+      "size": "696MB",
+      "created_by": "RUN /bin/sh -c set -ex;  apt-get update;  apt-get install -y --no-install-recommends   autoconf   automake   bzip2   default-libmysqlclient-dev   dpkg-dev   file   g++   gcc   imagemagick   libbz2-dev   libc6-dev   libcr"
+    },
+    {
+      "size": "203MB",
+      "created_by": "RUN /bin/sh -c set -eux;  apt-get update;  apt-get install -y --no-install-recommends   git   mercurial   openssh-client   subversion     procps  ;  apt-get dist-clean # buildkit"
+    },
+    {
+      "size": "64.8MB",
+      "created_by": "RUN /bin/sh -c set -eux;  apt-get update;  apt-get install -y --no-install-recommends   ca-certificates   curl   gnupg   netbase   sq   wget  ;  apt-get dist-clean # buildkit"
+    },
+    {
+      "size": "135MB",
+      "created_by": "# debian.sh --arch 'amd64' out/ 'trixie' '@1797552000'"
+    }
+  ],
+  "disk_free_gib_after_build": 59.5,
+  "trials": [
+    {
+      "trial": 1,
+      "caches_dropped": true,
+      "cold_start_s": 8.683,
+      "response": {
+        "label": "POSITIVE",
+        "score": 0.9999,
+        "infer_ms": 264.0
+      },
+      "marks_s": {
+        "import_start": 0.193,
+        "import_done": 5.168,
+        "model_load_start": 5.205,
+        "model_load_done": 7.538,
+        "first_inference_done": 7.847
+      },
+      "startup_overhead_s": 0.836,
+      "warm_predict_ms": [
+        35.6,
+        25.1,
+        24.8,
+        24.9,
+        24.5
+      ]
+    },
+    {
+      "trial": 2,
+      "caches_dropped": true,
+      "cold_start_s": 4.82,
+      "response": {
+        "label": "POSITIVE",
+        "score": 0.9999,
+        "infer_ms": 37.6
+      },
+      "marks_s": {
+        "import_start": 0.115,
+        "import_done": 2.814,
+        "model_load_start": 2.842,
+        "model_load_done": 4.555,
+        "first_inference_done": 4.638
+      },
+      "startup_overhead_s": 0.182,
+      "warm_predict_ms": [
+        25.8,
+        25.4,
+        25.2,
+        24.8,
+        24.4
+      ]
+    },
+    {
+      "trial": 3,
+      "caches_dropped": true,
+      "cold_start_s": 4.816,
+      "response": {
+        "label": "POSITIVE",
+        "score": 0.9999,
+        "infer_ms": 40.9
+      },
+      "marks_s": {
+        "import_start": 0.114,
+        "import_done": 2.809,
+        "model_load_start": 2.837,
+        "model_load_done": 4.54,
+        "first_inference_done": 4.635
+      },
+      "startup_overhead_s": 0.181,
+      "warm_predict_ms": [
+        26.0,
+        31.8,
+        35.0,
+        34.8,
+        24.8
+      ]
+    },
+    {
+      "trial": 4,
+      "caches_dropped": true,
+      "cold_start_s": 4.819,
+      "response": {
+        "label": "POSITIVE",
+        "score": 0.9999,
+        "infer_ms": 35.8
+      },
+      "marks_s": {
+        "import_start": 0.112,
+        "import_done": 2.791,
+        "model_load_start": 2.82,
+        "model_load_done": 4.549,
+        "first_inference_done": 4.63
+      },
+      "startup_overhead_s": 0.189,
+      "warm_predict_ms": [
+        25.2,
+        24.5,
+        25.0,
+        24.6,
+        26.4
+      ]
+    },
+    {
+      "trial": 5,
+      "caches_dropped": true,
+      "cold_start_s": 4.812,
+      "response": {
+        "label": "POSITIVE",
+        "score": 0.9999,
+        "infer_ms": 37.0
+      },
+      "marks_s": {
+        "import_start": 0.112,
+        "import_done": 2.809,
+        "model_load_start": 2.836,
+        "model_load_done": 4.55,
+        "first_inference_done": 4.631
+      },
+      "startup_overhead_s": 0.181,
+      "warm_predict_ms": [
+        25.7,
+        24.5,
+        24.6,
+        24.1,
+        24.4
+      ]
+    },
+    {
+      "trial": 6,
+      "caches_dropped": true,
+      "cold_start_s": 4.82,
+      "response": {
+        "label": "POSITIVE",
+        "score": 0.9999,
+        "infer_ms": 37.2
+      },
+      "marks_s": {
+        "import_start": 0.111,
+        "import_done": 2.803,
+        "model_load_start": 2.832,
+        "model_load_done": 4.55,
+        "first_inference_done": 4.632
+      },
+      "startup_overhead_s": 0.188,
+      "warm_predict_ms": [
+        25.4,
+        25.5,
+        25.7,
+        24.2,
+        25.4
+      ]
+    },
+    {
+      "trial": 7,
+      "caches_dropped": true,
+      "cold_start_s": 4.819,
+      "response": {
+        "label": "POSITIVE",
+        "score": 0.9999,
+        "infer_ms": 36.5
+      },
+      "marks_s": {
+        "import_start": 0.112,
+        "import_done": 2.8,
+        "model_load_start": 2.828,
+        "model_load_done": 4.537,
+        "first_inference_done": 4.632
+      },
+      "startup_overhead_s": 0.187,
+      "warm_predict_ms": [
+        25.1,
+        25.5,
+        25.0,
+        25.4,
+        24.6
+      ]
+    },
+    {
+      "trial": 8,
+      "caches_dropped": true,
+      "cold_start_s": 4.817,
+      "response": {
+        "label": "POSITIVE",
+        "score": 0.9999,
+        "infer_ms": 43.0
+      },
+      "marks_s": {
+        "import_start": 0.112,
+        "import_done": 2.797,
+        "model_load_start": 2.825,
+        "model_load_done": 4.534,
+        "first_inference_done": 4.634
+      },
+      "startup_overhead_s": 0.183,
+      "warm_predict_ms": [
+        35.3,
+        24.7,
+        24.3,
+        24.8,
+        24.6
+      ]
+    },
+    {
+      "trial": 9,
+      "caches_dropped": true,
+      "cold_start_s": 4.815,
+      "response": {
+        "label": "POSITIVE",
+        "score": 0.9999,
+        "infer_ms": 36.9
+      },
+      "marks_s": {
+        "import_start": 0.114,
+        "import_done": 2.785,
+        "model_load_start": 2.813,
+        "model_load_done": 4.551,
+        "first_inference_done": 4.635
+      },
+      "startup_overhead_s": 0.18,
+      "warm_predict_ms": [
+        25.3,
+        24.6,
+        24.5,
+        24.7,
+        25.3
+      ]
+    },
+    {
+      "trial": 10,
+      "caches_dropped": true,
+      "cold_start_s": 4.865,
+      "response": {
+        "label": "POSITIVE",
+        "score": 0.9999,
+        "infer_ms": 37.6
+      },
+      "marks_s": {
+        "import_start": 0.111,
+        "import_done": 2.822,
+        "model_load_start": 2.851,
+        "model_load_done": 4.585,
+        "first_inference_done": 4.684
+      },
+      "startup_overhead_s": 0.181,
+      "warm_predict_ms": [
+        26.2,
+        26.0,
+        25.0,
+        24.7,
+        24.8
+      ]
+    }
+  ],
+  "cold_start_median_s": 4.819,
+  "cold_start_min_s": 4.812,
+  "cold_start_max_s": 8.683,
+  "warm_predict_median_ms": 25.0,
+  "warm_predict_runs": 50
+}
