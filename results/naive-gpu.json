@@ -1,0 +1,137 @@
+{
+  "variant": "naive-gpu",
+  "dockerfile": "Dockerfile.naive-gpu",
+  "target": null,
+  "image": "glynac/naive-gpu:measured",
+  "measured_at": "2026-12-27T12:45:35+00:00",
+  "host": {
+    "docker": "29.4.2",
+    "nproc": 4,
+    "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+    "mem_total_gib": 15.3,
+    "kernel": "7.0.0-1021-aws"
+  },
+  "trials_planned": 0,
+  "notes": [
+    "built and measured for size only; this host has no GPU, so the image was not run"
+  ],
+  "disk_free_gib_before": 89.0,
+  "build_seconds": 72.6,
+  "image_size_bytes": 3678379642,
+  "image_size_mib": 3508.0,
+  "layers": [
+    {
+      "size": "0B",
+      "created_by": "CMD [\"/bin/sh\" \"/app/entrypoint.sh\"]"
+    },
+    {
+      "size": "0B",
+      "created_by": "EXPOSE [8000/tcp]"
+    },
+    {
+      "size": "0B",
+      "created_by": "ENV MODEL_DIR=/models"
+    },
+    {
+      "size": "269MB",
+      "created_by": "COPY weights/ /models/ # buildkit"
+    },
+    {
+      "size": "253MB",
+      "created_by": "RUN /bin/sh -c pip install transformers fastapi uvicorn # buildkit"
+    },
+    {
+      "size": "20.5kB",
+      "created_by": "COPY app/ /app/ # buildkit"
+    },
+    {
+      "size": "8.19kB",
+      "created_by": "WORKDIR /app"
+    },
+    {
+      "size": "8.19kB",
+      "created_by": "WORKDIR /workspace"
+    },
+    {
+      "size": "0B",
+      "created_by": "ENV PYTORCH_VERSION=2.5.1"
+    },
+    {
+      "size": "0B",
+      "created_by": "ENV PATH=/usr/local/nvidia/bin:/usr/local/cuda/bin:/opt/conda/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+    },
+    {
+      "size": "0B",
+      "created_by": "ENV LD_LIBRARY_PATH=/usr/local/nvidia/lib:/usr/local/nvidia/lib64"
+    },
+    {
+      "size": "0B",
+      "created_by": "ENV NVIDIA_DRIVER_CAPABILITIES=compute,utility"
+    },
+    {
+      "size": "0B",
+      "created_by": "ENV NVIDIA_VISIBLE_DEVICES=all"
+    },
+    {
+      "size": "0B",
+      "created_by": "ENV PATH=/opt/conda/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+    },
+    {
+      "size": "4.1kB",
+      "created_by": "RUN |4 PYTORCH_VERSION=2.5.1 TRITON_VERSION= TARGETPLATFORM=linux/amd64 CUDA_VERSION=12.4.1 /bin/sh -c if test -n \"${TRITON_VERSION}\" -a \"${TARGETPLATFORM}\" != \"linux/arm64\"; then         DEBIAN_FRONTEND=noninteractive a"
+    },
+    {
+      "size": "6.18GB",
+      "created_by": "COPY /opt/conda /opt/conda # buildkit"
+    },
+    {
+      "size": "31.4MB",
+      "created_by": "RUN |4 PYTORCH_VERSION=2.5.1 TRITON_VERSION= TARGETPLATFORM=linux/amd64 CUDA_VERSION=12.4.1 /bin/sh -c apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends         ca-certificates  "
+    },
+    {
+      "size": "0B",
+      "created_by": "LABEL com.nvidia.volumes.needed=nvidia_driver"
+    },
+    {
+      "size": "0B",
+      "created_by": "ARG CUDA_VERSION=12.4.1"
+    },
+    {
+      "size": "0B",
+      "created_by": "ARG TARGETPLATFORM=linux/amd64"
+    },
+    {
+      "size": "0B",
+      "created_by": "ARG TRITON_VERSION="
+    },
+    {
+      "size": "0B",
+      "created_by": "ARG PYTORCH_VERSION=2.5.1"
+    },
+    {
+      "size": "0B",
+      "created_by": "/bin/sh -c #(nop)  CMD [\"/bin/bash\"]"
+    },
+    {
+      "size": "87.5MB",
+      "created_by": "/bin/sh -c #(nop) ADD file:ebe009f86035c175ba244badd298a2582914415cf62783d510eab3a311a5d4e1 in /"
+    },
+    {
+      "size": "0B",
+      "created_by": "/bin/sh -c #(nop)  LABEL org.opencontainers.image.version=22.04"
+    },
+    {
+      "size": "0B",
+      "created_by": "/bin/sh -c #(nop)  LABEL org.opencontainers.image.ref.name=ubuntu"
+    },
+    {
+      "size": "0B",
+      "created_by": "/bin/sh -c #(nop)  ARG LAUNCHPAD_BUILD_ARCH"
+    },
+    {
+      "size": "0B",
+      "created_by": "/bin/sh -c #(nop)  ARG RELEASE"
+    }
+  ],
+  "disk_free_gib_after_build": 78.5
+}
